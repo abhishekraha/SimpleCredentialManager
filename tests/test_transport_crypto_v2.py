@@ -365,6 +365,72 @@ class TestTransportCryptoV2(unittest.TestCase):
                     client.fetch_server_key()
                 self.assertIn("Server public key mismatch", str(ctx.exception))
 
+    def test_ephemeral_hybrid_forward_secrecy_envelope(self):
+        from dev.abhishekraha.secretmanager.server.TransportCrypto import (
+            encrypt_ephemeral_envelope,
+            decrypt_ephemeral_envelope,
+        )
+
+        cs_priv, cs_pub = generate_x25519_keypair()
+        ss_priv, ss_pub = generate_x25519_keypair()
+        ce_priv, ce_pub = generate_x25519_keypair()
+        se_priv, se_pub = generate_x25519_keypair()
+        nonce = generate_nonce()
+        aad = build_aad(V2_DIRECTION_C2S, "POST", "/api/v1/secrets", "dev-pfs", 1700000000, nonce)
+
+        payload = {"name": "pfs-secret", "password": "ephemeral-protected-value"}
+        env = encrypt_ephemeral_envelope(payload, cs_priv, ss_pub, ce_priv, se_pub, aad, V2_DIRECTION_C2S)
+        self.assertTrue(env.get("pfs"))
+        self.assertNotIn("ephemeral-protected-value", json.dumps(env))
+
+        dec = decrypt_ephemeral_envelope(env, ss_priv, cs_pub, se_priv, ce_pub, aad, V2_DIRECTION_C2S)
+        self.assertEqual(dec, payload)
+
+        # Wrong ephemeral key must fail even when static keys are valid (forward secrecy guarantee).
+        _, wrong_eph_pub = generate_x25519_keypair()
+        with self.assertRaises(InvalidTag):
+            decrypt_ephemeral_envelope(env, ss_priv, cs_pub, se_priv, wrong_eph_pub, aad, V2_DIRECTION_C2S)
+
+    def test_vendored_js_bundle_python_interop(self):
+        import shutil
+        import subprocess
+
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node runtime unavailable")
+
+        bundle = Path("dev/abhishekraha/secretmanager/server/static/vendor/scm-crypto-v2.bundle.js")
+        self.assertTrue(bundle.exists())
+
+        s_priv, s_pub = generate_x25519_keypair()
+        nonce = generate_nonce()
+        ts = "1700000000"
+        dev_id = "dev-jsinterop"
+        c2s_aad = build_aad(V2_DIRECTION_C2S, "POST", "/api/v1/secrets", dev_id, ts, nonce)
+        s2c_aad = build_aad(V2_DIRECTION_S2C, "POST", "/api/v1/secrets", dev_id, ts, nonce)
+
+        js_enc = (
+            f"const fs=require('fs');eval(fs.readFileSync('{bundle.as_posix()}','utf8'));"
+            f"const C=globalThis.SCMTransportCryptoV2;"
+            f"const kp=C.generateX25519Keypair();"
+            f"const fp=C.computeKeyFingerprint(kp.publicKey);"
+            f"const aad=C.buildAad('c2s','POST','/api/v1/secrets','{dev_id}','{ts}','{nonce}');"
+            f"const env=C.encryptEnvelope({{k:'v'}},kp.privateKey,'{s_pub}',aad,'c2s');"
+            f"console.log(JSON.stringify({{priv:kp.privateKey,pub:kp.publicKey,fp,env}}));"
+        )
+        data = json.loads(subprocess.check_output([node, "-e", js_enc], text=True))
+        self.assertEqual(compute_key_fingerprint(data["pub"]), data["fp"])
+        self.assertEqual(decrypt_envelope(data["env"], s_priv, data["pub"], c2s_aad, V2_DIRECTION_C2S), {"k": "v"})
+
+        s2c_env = encrypt_envelope({"ok": True}, s_priv, data["pub"], s2c_aad, V2_DIRECTION_S2C)
+        js_dec = (
+            f"const fs=require('fs');eval(fs.readFileSync('{bundle.as_posix()}','utf8'));"
+            f"const C=globalThis.SCMTransportCryptoV2;"
+            f"const aad=C.buildAad('s2c','POST','/api/v1/secrets','{dev_id}','{ts}','{nonce}');"
+            f"console.log(JSON.stringify(C.decryptEnvelope({json.dumps(s2c_env)},'{data['priv']}','{s_pub}',aad,'s2c')));"
+        )
+        self.assertEqual(json.loads(subprocess.check_output([node, "-e", js_dec], text=True)), {"ok": True})
+
 
 if __name__ == "__main__":
     unittest.main()

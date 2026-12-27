@@ -13,6 +13,10 @@
     DEVICE_ID: 'scm_device_id',
     DEVICE_NAME: 'scm_device_name',
     DEVICE_FINGERPRINT: 'scm_device_fingerprint',
+    CLIENT_PRIVATE_KEY: 'scm_client_private_key',
+    CLIENT_PUBLIC_KEY: 'scm_client_public_key',
+    SERVER_PUBLIC_KEY: 'scm_server_public_key',
+    SERVER_FINGERPRINT: 'scm_server_fingerprint',
     SESSION_TOKEN: 'scm_session_token'
   };
 
@@ -34,6 +38,10 @@
     deviceId: localStorage.getItem(STORAGE_KEYS.DEVICE_ID) || '',
     deviceName: localStorage.getItem(STORAGE_KEYS.DEVICE_NAME) || '',
     deviceFingerprint: localStorage.getItem(STORAGE_KEYS.DEVICE_FINGERPRINT) || '',
+    clientPrivateKey: localStorage.getItem(STORAGE_KEYS.CLIENT_PRIVATE_KEY) || '',
+    clientPublicKey: localStorage.getItem(STORAGE_KEYS.CLIENT_PUBLIC_KEY) || '',
+    serverPublicKey: localStorage.getItem(STORAGE_KEYS.SERVER_PUBLIC_KEY) || '',
+    serverFingerprint: localStorage.getItem(STORAGE_KEYS.SERVER_FINGERPRINT) || '',
     sessionToken: sessionStorage.getItem(STORAGE_KEYS.SESSION_TOKEN) || '',
     secrets: [],
     selectedSecretName: null,
@@ -236,44 +244,114 @@
     }
   }
 
+  function usesV2Crypto() {
+    return Boolean(
+      window.SCMTransportCryptoV2 &&
+      state.deviceId &&
+      state.clientPrivateKey &&
+      state.clientPublicKey &&
+      state.serverPublicKey
+    );
+  }
+
+  function endpointToSubpath(endpoint) {
+    const clean = endpoint.split('?')[0];
+    return `/api/v1${clean.startsWith('/') ? clean : '/' + clean}`;
+  }
+
   // --- API Client ---
   async function apiFetch(endpoint, options = {}) {
     const url = endpoint.startsWith('http') ? endpoint : `${API_BASE}${endpoint}`;
-    const headers = options.headers || {};
-
-    // Attach device token if available
-    if (state.deviceToken) {
-      headers['X-Device-Token'] = state.deviceToken;
-    }
-    // Attach session token if available
-    if (state.sessionToken) {
-      headers['X-Session-Token'] = state.sessionToken;
-    }
-
+    const method = (options.method || 'GET').toUpperCase();
+    const headers = { ...(options.headers || {}) };
     let requestBody = options.body;
+    let s2cAad = null;
 
-    // Device-bound WebCrypto encryption for request payload
-    if (requestBody && state.deviceToken && !(requestBody instanceof FormData)) {
-      const plaintextStr = typeof requestBody === 'string' ? requestBody : JSON.stringify(requestBody);
-      const encrypted = await encryptDevicePayload(plaintextStr, state.deviceToken);
-      if (encrypted) {
-        requestBody = JSON.stringify(encrypted);
+    if (usesV2Crypto() && !endpoint.startsWith('/devices/enroll') && !endpoint.startsWith('/devices/server-key')) {
+      // v2 X25519 bidirectional E2E encrypted transport (works on plain http:// LANs)
+      const C = window.SCMTransportCryptoV2;
+      const subpath = endpointToSubpath(endpoint);
+      const ts = String(Math.floor(Date.now() / 1000));
+      const nonce = C.generateNonce();
+      const c2sAad = C.buildAad('c2s', method, subpath, state.deviceId, ts, nonce);
+      s2cAad = C.buildAad('s2c', method, subpath, state.deviceId, ts, nonce);
+
+      headers['X-Device-Id'] = state.deviceId;
+      headers['X-Transport-Version'] = '2';
+      headers['X-Timestamp'] = ts;
+      headers['X-Nonce'] = nonce;
+
+      if (requestBody && !(requestBody instanceof FormData)) {
+        const parsed = typeof requestBody === 'string' ? JSON.parse(requestBody) : { ...requestBody };
+        if (state.sessionToken && parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          parsed._scm_session_token = state.sessionToken;
+        }
+        const env = C.encryptEnvelope(parsed, state.clientPrivateKey, state.serverPublicKey, c2sAad, 'c2s');
+        requestBody = JSON.stringify(env);
         headers['Content-Type'] = 'application/json';
+      } else {
+        headers['X-Request-Proof'] = C.createRequestProof(state.clientPrivateKey, state.serverPublicKey, c2sAad);
+        if (state.sessionToken) {
+          const sessEnv = C.encryptEnvelope(
+            { session_token: state.sessionToken },
+            state.clientPrivateKey,
+            state.serverPublicKey,
+            c2sAad,
+            'c2s'
+          );
+          headers['X-Session-Envelope'] = JSON.stringify(sessEnv);
+        }
+      }
+    } else {
+      // Legacy v1 fallback (used during /enroll or if a pre-v2 browser hasn't re-enrolled yet)
+      if (state.deviceToken) {
+        headers['X-Device-Token'] = state.deviceToken;
+      }
+      if (state.sessionToken) {
+        headers['X-Session-Token'] = state.sessionToken;
+      }
+      if (requestBody && state.deviceToken && !(requestBody instanceof FormData)) {
+        const plaintextStr = typeof requestBody === 'string' ? requestBody : JSON.stringify(requestBody);
+        const encrypted = await encryptDevicePayload(plaintextStr, state.deviceToken);
+        if (encrypted) {
+          requestBody = JSON.stringify(encrypted);
+          headers['Content-Type'] = 'application/json';
+        }
       }
     }
 
-    if (!headers['Content-Type'] && !(requestBody instanceof FormData) && options.method && options.method !== 'GET') {
+    if (!headers['Content-Type'] && !(requestBody instanceof FormData) && method !== 'GET') {
       headers['Content-Type'] = 'application/json';
     }
 
     const config = {
       ...options,
+      method,
       headers,
       body: requestBody
     };
 
     try {
       const response = await fetch(url, config);
+
+      const contentType = response.headers.get('content-type') || '';
+      let data = null;
+      if (contentType.includes('application/json')) {
+        data = await response.json();
+      } else {
+        data = await response.text();
+      }
+
+      // Decrypt v2 encrypted response envelope (covers both success and error bodies)
+      if (s2cAad && data && typeof data === 'object' && data.v === 2 && data.iv && data.ciphertext) {
+        data = window.SCMTransportCryptoV2.decryptEnvelope(
+          data,
+          state.clientPrivateKey,
+          state.serverPublicKey,
+          s2cAad,
+          's2c'
+        );
+      }
 
       // Handle 401 Unauthorized (Session Expired / Vault Locked)
       if (response.status === 401 && !url.includes('/auth/unlock')) {
@@ -289,14 +367,6 @@
         showToast('Device authorization revoked or unknown. Please re-enroll.', 'error');
         showEnrollmentView();
         throw new Error('Device not approved');
-      }
-
-      const contentType = response.headers.get('content-type') || '';
-      let data = null;
-      if (contentType.includes('application/json')) {
-        data = await response.json();
-      } else {
-        data = await response.text();
       }
 
       if (!response.ok) {
@@ -459,21 +529,40 @@
 
     try {
       const endpoint = secret ? `/devices/enroll?secret=${encodeURIComponent(secret)}` : '/devices/enroll';
+      const enrollPayload = { device_name: deviceName };
+      let generatedKp = null;
+      if (window.SCMTransportCryptoV2) {
+        generatedKp = window.SCMTransportCryptoV2.generateX25519Keypair();
+        enrollPayload.client_public_key = generatedKp.publicKey;
+      }
       const data = await apiFetch(endpoint, {
         method: 'POST',
-        body: JSON.stringify({ device_name: deviceName })
+        body: JSON.stringify(enrollPayload)
       });
 
-      // Save credentials in state and localStorage
-      state.deviceToken = data.device_token || '';
       state.deviceId = data.device_id || '';
       state.deviceName = deviceName;
       state.deviceFingerprint = data.fingerprint || '';
-
-      localStorage.setItem(STORAGE_KEYS.DEVICE_TOKEN, state.deviceToken);
       localStorage.setItem(STORAGE_KEYS.DEVICE_ID, state.deviceId);
       localStorage.setItem(STORAGE_KEYS.DEVICE_NAME, state.deviceName);
       localStorage.setItem(STORAGE_KEYS.DEVICE_FINGERPRINT, state.deviceFingerprint);
+
+      if (generatedKp && data.server_public_key) {
+        // v2 X25519 enrollment: store local keypair + pinned server public key (no raw token!)
+        state.clientPrivateKey = generatedKp.privateKey;
+        state.clientPublicKey = generatedKp.publicKey;
+        state.serverPublicKey = data.server_public_key;
+        state.serverFingerprint = data.server_fingerprint || window.SCMTransportCryptoV2.computeKeyFingerprint(data.server_public_key);
+        state.deviceToken = '';
+        localStorage.setItem(STORAGE_KEYS.CLIENT_PRIVATE_KEY, state.clientPrivateKey);
+        localStorage.setItem(STORAGE_KEYS.CLIENT_PUBLIC_KEY, state.clientPublicKey);
+        localStorage.setItem(STORAGE_KEYS.SERVER_PUBLIC_KEY, state.serverPublicKey);
+        localStorage.setItem(STORAGE_KEYS.SERVER_FINGERPRINT, state.serverFingerprint);
+        localStorage.removeItem(STORAGE_KEYS.DEVICE_TOKEN);
+      } else {
+        state.deviceToken = data.device_token || '';
+        localStorage.setItem(STORAGE_KEYS.DEVICE_TOKEN, state.deviceToken);
+      }
 
       // Render waiting view
       renderWaitingApproval(data.fingerprint, data.device_id);
@@ -650,6 +739,10 @@
     localStorage.removeItem(STORAGE_KEYS.DEVICE_ID);
     localStorage.removeItem(STORAGE_KEYS.DEVICE_NAME);
     localStorage.removeItem(STORAGE_KEYS.DEVICE_FINGERPRINT);
+    localStorage.removeItem(STORAGE_KEYS.CLIENT_PRIVATE_KEY);
+    localStorage.removeItem(STORAGE_KEYS.CLIENT_PUBLIC_KEY);
+    localStorage.removeItem(STORAGE_KEYS.SERVER_PUBLIC_KEY);
+    localStorage.removeItem(STORAGE_KEYS.SERVER_FINGERPRINT);
     sessionStorage.removeItem(STORAGE_KEYS.SESSION_TOKEN);
     state.deviceToken = '';
     state.deviceId = '';
@@ -1428,8 +1521,8 @@
     const urlParams = new URLSearchParams(window.location.search);
     const hasSecretParam = urlParams.has('secret');
 
-    // 1. If deviceToken already exists in localStorage, verify with /devices/status
-    if (state.deviceToken) {
+    // 1. If v2 keypair or legacy deviceToken already exists in localStorage, verify with /devices/status
+    if (usesV2Crypto() || state.deviceToken) {
       try {
         const devStatus = await apiFetch('/devices/status');
         const isApproved = devStatus.status === 'APPROVED' || devStatus.approved === true;

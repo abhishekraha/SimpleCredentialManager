@@ -113,7 +113,7 @@ The setup writes metadata and vault files into the persistent volumes.
 - Fetch the current token on the server host:
 
   ```bash
-  scm server devices token --show
+  scm server devices token --generate
   ```
 
 - Rotating with `scm server devices token --rotate` invalidates the old secret for new enrollments. Already-approved devices continue working.

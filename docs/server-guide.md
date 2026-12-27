@@ -174,7 +174,7 @@ The vault data and metadata then live in the mounted volumes and survive contain
 The secret is generated automatically on first use and stored in `devices.json`. Display or rotate it on the server host (or inside the container):
 
 ```bash
-scm server devices token --show
+scm server devices token --generate
 scm server devices token --rotate
 ```
 

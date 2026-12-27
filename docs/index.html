@@ -21,7 +21,7 @@
       <a href="#" class="brand-link">
         <img src="assets/scm-logo.svg" alt="SCM Logo" class="brand-logo-img" width="34" height="34">
         <span>SCM</span>
-        <span class="brand-tag">v4.1.0</span>
+        <span class="brand-tag">v4.2.0</span>
       </a>
 
       <ul class="nav-links">
@@ -148,7 +148,7 @@
               scm &mdash; illustrative terminal session
             </div>
             <div class="terminal-actions">
-              <span class="txt-dim" style="font-size: 0.75rem;">v4.1.0 &middot; local vault</span>
+              <span class="txt-dim" style="font-size: 0.75rem;">v4.2.0 &middot; local vault</span>
             </div>
           </div>
 
@@ -671,7 +671,7 @@ Stale (&gt;365d):    0
               <div class="step-num">2</div>
               <div class="step-content">
                 <h4>Copy the Enrollment Secret</h4>
-                <p>Grab the active enrollment token from the server startup banner, or run <code>scm server devices token --show</code>. Rotate it anytime with <code>--rotate</code> after onboarding; approved devices stay connected.</p>
+                <p>Grab the active enrollment token from the server startup banner, or run <code>scm server devices token --generate</code>. Rotate it anytime with <code>--rotate</code> after onboarding; approved devices stay connected.</p>
               </div>
             </div>
 
@@ -725,8 +725,8 @@ Stale (&gt;365d):    0
                 </tr>
                 <tr>
                   <td><strong>Show secret</strong></td>
-                  <td class="highlight-col"><code>scm server devices token --show</code></td>
-                  <td><code>docker compose -f container/docker-compose.yml exec scm scm server devices token --show</code></td>
+                  <td class="highlight-col"><code>scm server devices token --generate</code></td>
+                  <td><code>docker compose -f container/docker-compose.yml exec scm scm server devices token --generate</code></td>
                 </tr>
                 <tr>
                   <td><strong>List devices</strong></td>
