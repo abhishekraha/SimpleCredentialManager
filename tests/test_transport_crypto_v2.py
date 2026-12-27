@@ -264,6 +264,34 @@ class TestTransportCryptoV2(unittest.TestCase):
             self.assertNotIn("ultra-secret-password-99", list_resp.text)
             list_data = decrypt_envelope(list_resp.json(), c_priv, sk["public_key"], s2c_get, V2_DIRECTION_S2C)
             self.assertEqual(list_data[0]["name"], "prod-db")
+            # Lazy secret fetching: list endpoint must return metadata ONLY (no password or totp_secret).
+            self.assertNotIn("password", list_data[0])
+            self.assertNotIn("totp_secret", list_data[0])
+            self.assertIn("has_totp", list_data[0])
+
+            # Fetching individual secret by name returns the full encrypted record on demand.
+            ts_one = str(int(_time.time()))
+            nonce_one = generate_nonce()
+            c2s_one = build_aad(V2_DIRECTION_C2S, "GET", "/api/v1/secrets/prod-db", device_id, ts_one, nonce_one)
+            s2c_one = build_aad(V2_DIRECTION_S2C, "GET", "/api/v1/secrets/prod-db", device_id, ts_one, nonce_one)
+            sess_one = encrypt_envelope(
+                {"session_token": session_token}, c_priv, sk["public_key"], c2s_one, V2_DIRECTION_C2S
+            )
+            one_resp = tc.get(
+                "/api/v1/secrets/prod-db",
+                headers={
+                    "X-Device-Id": device_id,
+                    "X-Transport-Version": "2",
+                    "X-Timestamp": ts_one,
+                    "X-Nonce": nonce_one,
+                    "X-Request-Proof": create_request_proof(c_priv, sk["public_key"], c2s_one),
+                    "X-Session-Envelope": json.dumps(sess_one, separators=(",", ":")),
+                },
+            )
+            self.assertEqual(one_resp.status_code, 200)
+            self.assertNotIn("ultra-secret-password-99", one_resp.text)
+            one_data = decrypt_envelope(one_resp.json(), c_priv, sk["public_key"], s2c_one, V2_DIRECTION_S2C)
+            self.assertEqual(one_data["password"], "ultra-secret-password-99")
 
             # 6b. Session token stolen and replayed from a DIFFERENT approved device must be rejected (401).
             c2_priv, c2_pub = generate_x25519_keypair()

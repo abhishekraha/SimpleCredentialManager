@@ -334,11 +334,25 @@ class CommandPaletteDialog(QDialog):
                     pass
 
     def _find_secret(self, name: str) -> Optional[Secret]:
+        cached = None
         for s in self._all_records:
             sec_name = s.get_name() if hasattr(s, "get_name") else getattr(s, "name", "")
             if sec_name == name:
-                return s
-        return None
+                cached = s
+                break
+        # Lazy fetch full secret from provider when cached record is metadata-only.
+        if cached is not None:
+            pwd = cached.get_password() if hasattr(cached, "get_password") else getattr(cached, "password", "")
+            if pwd:
+                return cached
+        if hasattr(self.provider, "get_secret"):
+            try:
+                full = self.provider.get_secret(name)
+                if isinstance(full, Secret):
+                    return full
+            except Exception:
+                pass
+        return cached
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         key = event.key()

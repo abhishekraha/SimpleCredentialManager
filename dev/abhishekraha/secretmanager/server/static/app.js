@@ -44,7 +44,8 @@
     totpInterval: null,
     enrollPollInterval: null,
     lockoutInterval: null,
-    sessionCheckInterval: null
+    sessionCheckInterval: null,
+    lastUserActivity: Date.now()
   };
 
   // --- DOM Elements Cache ---
@@ -615,18 +616,25 @@
 
   function startSessionMonitor() {
     stopSessionMonitor();
-    // Periodically verify session is alive every 20 seconds
+    // Single 15s monitor: while the user is actively interacting, ping /auth/ping to
+    // keep the session alive; once idle, poll /auth/status without extending the session.
     state.sessionCheckInterval = setInterval(async () => {
       if (!state.sessionToken) return;
+      if (el.viewDashboard && el.viewDashboard.classList.contains('hidden')) return;
+      const idleMs = Date.now() - state.lastUserActivity;
       try {
-        const status = await apiFetch('/auth/status');
-        if (!status.unlocked) {
-          handleLockVault();
+        if (idleMs < 20000) {
+          await apiFetch('/auth/ping');
+        } else {
+          const status = await apiFetch('/auth/status');
+          if (!status.unlocked) {
+            handleLockVault();
+          }
         }
       } catch (e) {
         // Handled in apiFetch 401
       }
-    }, 20000);
+    }, 15000);
   }
 
   function stopSessionMonitor() {
@@ -803,13 +811,14 @@
       item.classList.toggle('selected', item.dataset.name === name);
     });
 
-    try {
-      const secret = await apiFetch(`/secrets/${encodeURIComponent(name)}`);
-      renderSecretDetail(secret);
-    } catch (err) {
-      showToast('Could not load secret details.', 'error');
+    const meta = (state.secrets || []).find(s => s.name === name);
+    if (!meta) {
       deselectSecret();
+      return;
     }
+    // Zero optimistic loading: render metadata from list ONLY.
+    // Full password/totp_secret is fetched solely when user clicks Show, Copy, or Edit.
+    renderSecretDetail(meta);
   }
 
   function deselectSecret() {
@@ -853,15 +862,17 @@
       el.detailUsername.textContent = secret.username || '(None)';
     }
 
-    // Password & Reveal Toggle
+    // Password & Reveal Toggle (lazy-loaded on demand via GET /api/v1/secrets/{name})
     if (el.detailPassword) {
       el.detailPassword.textContent = '••••••••••••••••';
       el.detailPassword.dataset.revealed = 'false';
-      el.detailPassword.dataset.realPassword = secret.password || '';
+      el.detailPassword.dataset.secretName = secret.name || '';
+      el.detailPassword.dataset.realPassword = '';
+      el.detailPassword.dataset.loaded = 'false';
     }
 
     // TOTP Section
-    if (secret.totp_secret) {
+    if (secret.has_totp || secret.totp_secret) {
       if (el.totpFieldWrapper) el.totpFieldWrapper.classList.remove('hidden');
       startTotpCountdown(secret.name);
     } else {
@@ -909,8 +920,21 @@
     }
 
     // Actions
-    if (el.btnEditSecret) el.btnEditSecret.onclick = () => openEditModal(secret);
+    if (el.btnEditSecret) el.btnEditSecret.onclick = async () => {
+      const full = await fetchFullSecret(secret.name);
+      openEditModal(full || secret);
+    };
     if (el.btnDeleteSecret) el.btnDeleteSecret.onclick = () => openDeleteConfirmModal(secret.name);
+  }
+
+  async function fetchFullSecret(name) {
+    if (!name) return null;
+    try {
+      return await apiFetch(`/secrets/${encodeURIComponent(name)}`);
+    } catch (err) {
+      showToast(err.message || 'Failed to load secret.', 'error');
+      return null;
+    }
   }
 
   function formatTimestamp(ts) {
@@ -1238,9 +1262,9 @@
       });
     });
 
-    // Detail password reveal toggle
+    // Detail password reveal toggle (fetches full secret lazily on demand; clears DOM on hide)
     if (el.btnToggleDetailPassword) {
-      el.btnToggleDetailPassword.addEventListener('click', () => {
+      el.btnToggleDetailPassword.addEventListener('click', async () => {
         const isRevealed = el.detailPassword.dataset.revealed === 'true';
         const eyeIcon = el.btnToggleDetailPassword.querySelector('.icon-eye');
         const eyeOffIcon = el.btnToggleDetailPassword.querySelector('.icon-eye-off');
@@ -1248,10 +1272,20 @@
         if (isRevealed) {
           el.detailPassword.textContent = '••••••••••••••••';
           el.detailPassword.dataset.revealed = 'false';
+          el.detailPassword.dataset.realPassword = '';
+          el.detailPassword.dataset.loaded = 'false';
           if (eyeIcon) eyeIcon.classList.remove('hidden');
           if (eyeOffIcon) eyeOffIcon.classList.add('hidden');
         } else {
-          el.detailPassword.textContent = el.detailPassword.dataset.realPassword || '';
+          let realPwd = el.detailPassword.dataset.realPassword || '';
+          if (el.detailPassword.dataset.loaded !== 'true') {
+            const full = await fetchFullSecret(el.detailPassword.dataset.secretName);
+            if (!full) return;
+            realPwd = full.password || '';
+            el.detailPassword.dataset.realPassword = realPwd;
+            el.detailPassword.dataset.loaded = 'true';
+          }
+          el.detailPassword.textContent = realPwd;
           el.detailPassword.dataset.revealed = 'true';
           if (eyeIcon) eyeIcon.classList.add('hidden');
           if (eyeOffIcon) eyeOffIcon.classList.remove('hidden');
@@ -1266,8 +1300,14 @@
       });
     }
     if (el.btnCopyPassword) {
-      el.btnCopyPassword.addEventListener('click', () => {
-        copyToClipboard(el.detailPassword.dataset.realPassword, el.btnCopyPassword);
+      el.btnCopyPassword.addEventListener('click', async () => {
+        let realPwd = el.detailPassword.dataset.realPassword || '';
+        if (el.detailPassword.dataset.loaded !== 'true') {
+          const full = await fetchFullSecret(el.detailPassword.dataset.secretName);
+          if (!full) return;
+          realPwd = full.password || '';
+        }
+        copyToClipboard(realPwd, el.btnCopyPassword);
       });
     }
     if (el.btnCopyTotp) {
@@ -1275,6 +1315,15 @@
         copyToClipboard(el.totpCodeText.dataset.rawCode, el.btnCopyTotp);
       });
     }
+
+    // Track real user activity so startSessionMonitor() only pings while user is active
+    // (never logging out mid-edit or mid-copy).
+    const markActivity = () => {
+      state.lastUserActivity = Date.now();
+    };
+    ['keydown', 'input', 'mousedown', 'mousemove', 'scroll', 'touchstart'].forEach(evt => {
+      document.addEventListener(evt, markActivity, { passive: true });
+    });
 
     // Search input
     if (el.globalSearch) {

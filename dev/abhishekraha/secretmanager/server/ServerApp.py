@@ -394,6 +394,11 @@ def create_app(
         lockout_info = svc.get_lockout_status()
         return {"unlocked": unlocked, "lockout": lockout_info}
 
+    @api_router.get("/api/v1/auth/ping")
+    def auth_ping(_session: str = Depends(require_session)):
+        """Lightweight keep-alive called only when the user is actively interacting with the UI."""
+        return {"active": True}
+
     @api_router.post("/api/v1/auth/lock")
     def auth_lock(
         request: Request,
@@ -423,15 +428,28 @@ def create_app(
     def list_secrets(
         request: Request,
         filter: Optional[str] = Query(None, alias="filter"),
+        include_secrets: bool = Query(False, alias="include_secrets"),
         _session: str = Depends(require_session),
         device_id: str = Depends(get_current_device_id),
     ):
         records = svc.get_secret_records(filter or "")
         activity_logger.info(
-            "Secrets listed: device_id=%s client_ip=%s count=%d filter_applied=%s",
-            device_id, _client_ip(request), len(records), bool(filter),
+            "Secrets listed: device_id=%s client_ip=%s count=%d filter_applied=%s include_secrets=%s",
+            device_id, _client_ip(request), len(records), bool(filter), include_secrets,
         )
-        return [r.to_dict() for r in records]
+        if include_secrets:
+            return [r.to_dict() for r in records]
+        # Default zero-trust behavior: return metadata only (no password or totp_secret).
+        # Full secret is fetched on demand via GET /api/v1/secrets/{name}.
+        metadata_list = []
+        for r in records:
+            d = r.to_dict()
+            has_totp = bool(d.get("totp_secret"))
+            d.pop("password", None)
+            d.pop("totp_secret", None)
+            d["has_totp"] = has_totp
+            metadata_list.append(d)
+        return metadata_list
 
     @api_router.get("/api/v1/secrets/{name}")
     def get_secret(
