@@ -224,6 +224,8 @@ class TestTransportCryptoV2(unittest.TestCase):
             unlock_resp = tc.post("/api/v1/auth/unlock", json=enc_body, headers=headers)
             self.assertEqual(unlock_resp.status_code, 200)
             self.assertEqual(unlock_resp.headers.get("x-transport-version"), "2")
+            # v2 responses must NEVER leak session token in cleartext Set-Cookie header.
+            self.assertNotIn("set-cookie", {k.lower() for k in unlock_resp.headers.keys()})
             unlock_env = unlock_resp.json()
             self.assertTrue(is_v2_envelope(unlock_env))
             # Plaintext session token must NOT appear on the wire.
@@ -237,26 +239,59 @@ class TestTransportCryptoV2(unittest.TestCase):
             self.assertEqual(replay_resp.status_code, 404)
             self.assertEqual(replay_resp.json(), {"detail": "Service unavailable"})
 
-            # 6. Add secret and verify GET /api/v1/secrets response is encrypted (no plaintext leak).
+            # 6. Add secret and verify GET /api/v1/secrets works with encrypted X-Session-Envelope
+            #    and returns encrypted response (no plaintext token or secret on the wire).
             svc.add_secret(name="prod-db", username="admin", password="ultra-secret-password-99")
             ts2 = str(int(_time.time()))
             nonce2 = generate_nonce()
             c2s_get = build_aad(V2_DIRECTION_C2S, "GET", "/api/v1/secrets", device_id, ts2, nonce2)
             s2c_get = build_aad(V2_DIRECTION_S2C, "GET", "/api/v1/secrets", device_id, ts2, nonce2)
+            sess_env = encrypt_envelope(
+                {"session_token": session_token}, c_priv, sk["public_key"], c2s_get, V2_DIRECTION_C2S
+            )
             get_headers = {
                 "X-Device-Id": device_id,
                 "X-Transport-Version": "2",
                 "X-Timestamp": ts2,
                 "X-Nonce": nonce2,
                 "X-Request-Proof": create_request_proof(c_priv, sk["public_key"], c2s_get),
-                "X-Session-Token": session_token,
+                "X-Session-Envelope": json.dumps(sess_env, separators=(",", ":")),
             }
+            self.assertNotIn(session_token, get_headers["X-Session-Envelope"])
             list_resp = tc.get("/api/v1/secrets", headers=get_headers)
             self.assertEqual(list_resp.status_code, 200)
             self.assertNotIn("prod-db", list_resp.text)
             self.assertNotIn("ultra-secret-password-99", list_resp.text)
             list_data = decrypt_envelope(list_resp.json(), c_priv, sk["public_key"], s2c_get, V2_DIRECTION_S2C)
             self.assertEqual(list_data[0]["name"], "prod-db")
+
+            # 6b. Session token stolen and replayed from a DIFFERENT approved device must be rejected (401).
+            c2_priv, c2_pub = generate_x25519_keypair()
+            sec2 = reg.get_or_create_enrollment_token()
+            enr2 = tc.post(
+                f"/api/v1/devices/enroll?secret={sec2}",
+                json={"device_name": "Other Laptop", "client_public_key": c2_pub},
+            ).json()
+            self.assertTrue(reg.approve_device(enr2["fingerprint"]))
+            dev2_id = enr2["device_id"]
+            ts_stolen = str(int(_time.time()))
+            nonce_stolen = generate_nonce()
+            c2s_stolen = build_aad(V2_DIRECTION_C2S, "GET", "/api/v1/secrets", dev2_id, ts_stolen, nonce_stolen)
+            stolen_env = encrypt_envelope(
+                {"session_token": session_token}, c2_priv, sk["public_key"], c2s_stolen, V2_DIRECTION_C2S
+            )
+            stolen_resp = tc.get(
+                "/api/v1/secrets",
+                headers={
+                    "X-Device-Id": dev2_id,
+                    "X-Transport-Version": "2",
+                    "X-Timestamp": ts_stolen,
+                    "X-Nonce": nonce_stolen,
+                    "X-Request-Proof": create_request_proof(c2_priv, sk["public_key"], c2s_stolen),
+                    "X-Session-Envelope": json.dumps(stolen_env, separators=(",", ":")),
+                },
+            )
+            self.assertEqual(stolen_resp.status_code, 401)
 
             # 7. Revoking device immediately blocks access with 404.
             self.assertTrue(reg.revoke_device(device_id))

@@ -251,14 +251,16 @@ class RemoteHttpClient:
             "X-Timestamp": ts,
             "X-Nonce": nonce,
         }
-        if session_token:
-            headers["X-Session-Token"] = session_token
 
         body: Optional[dict] = None
         if json_payload is not None:
             headers["Content-Type"] = "application/json"
+            wire_payload = dict(json_payload)
+            if session_token:
+                # Keep session token inside the encrypted v2 body (never in cleartext headers).
+                wire_payload["_scm_session_token"] = session_token
             body = encrypt_envelope(
-                json_payload,
+                wire_payload,
                 self.client_private_key,
                 self.server_public_key,
                 c2s_aad,
@@ -270,6 +272,16 @@ class RemoteHttpClient:
                 self.server_public_key,
                 c2s_aad,
             )
+            if session_token:
+                # Encrypt session token inside X-Session-Envelope for GET/DELETE (never cleartext).
+                session_env = encrypt_envelope(
+                    {"session_token": session_token},
+                    self.client_private_key,
+                    self.server_public_key,
+                    c2s_aad,
+                    V2_DIRECTION_C2S,
+                )
+                headers["X-Session-Envelope"] = json.dumps(session_env, separators=(",", ":"))
         return headers, body, s2c_aad
 
     def check_device_status(self) -> dict:

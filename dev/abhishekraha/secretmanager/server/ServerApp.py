@@ -114,14 +114,21 @@ def create_app(
         request: Request,
         x_session_token: Optional[str] = Header(None, alias="X-Session-Token"),
     ) -> str:
-        # Check cookie first, then header, then Authorization Bearer
-        token = request.cookies.get("scm_session") or x_session_token
+        # For v2 requests, prefer session token decrypted from inside the v2 envelope/header
+        # so no session credential ever travels in cleartext headers or cookies.
+        v2_token = getattr(request.state, "v2_session_token", None)
+        token = v2_token or request.cookies.get("scm_session") or x_session_token
         if not token:
             auth_header = request.headers.get("Authorization")
             if auth_header and auth_header.startswith("Bearer "):
                 token = auth_header[7:].strip()
 
-        if not token or not sess_mgr.validate_session(token):
+        expected_device = getattr(request.state, "v2_device_id", None)
+        if expected_device is not None:
+            is_valid = sess_mgr.validate_session(token, expected_device_id=expected_device)
+        else:
+            is_valid = sess_mgr.validate_session(token)
+        if not token or not is_valid:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Unauthorized: active session required",
@@ -370,13 +377,15 @@ def create_app(
             "Vault unlocked: device_id=%s client_ip=%s",
             device_id, client_ip,
         )
-        response.set_cookie(
-            key="scm_session",
-            value=token,
-            httponly=True,
-            samesite="strict",
-            path="/",
-        )
+        # Never emit cleartext Set-Cookie on v2 requests; client receives token inside the encrypted body.
+        if not getattr(request.state, "v2_device_id", None):
+            response.set_cookie(
+                key="scm_session",
+                value=token,
+                httponly=True,
+                samesite="strict",
+                path="/",
+            )
         return {"unlocked": True, "token": token, "session_token": token}
 
     @api_router.get("/api/v1/auth/status")
@@ -734,6 +743,8 @@ def create_app(
                             status_code=status.HTTP_404_NOT_FOUND,
                             content={"detail": "Service unavailable"},
                         )
+                    if isinstance(decrypted_data, dict) and "_scm_session_token" in decrypted_data:
+                        request.state.v2_session_token = decrypted_data.pop("_scm_session_token")
                     new_body = json.dumps(decrypted_data).encode("utf-8")
                     request._body = new_body
                     if hasattr(request, "_json"):
@@ -754,9 +765,25 @@ def create_app(
                             status_code=status.HTTP_404_NOT_FOUND,
                             content={"detail": "Service unavailable"},
                         )
+                    # Optional encrypted session envelope for empty-body v2 requests (GET/DELETE)
+                    session_env_hdr = request.headers.get("X-Session-Envelope", "")
+                    if session_env_hdr:
+                        try:
+                            session_env = json.loads(session_env_hdr)
+                            session_data = decrypt_envelope(
+                                session_env, server_priv, client_pub, c2s_aad, V2_DIRECTION_C2S
+                            )
+                            if isinstance(session_data, dict) and isinstance(session_data.get("session_token"), str):
+                                request.state.v2_session_token = session_data["session_token"]
+                        except Exception:
+                            return JSONResponse(
+                                status_code=status.HTTP_404_NOT_FOUND,
+                                content={"detail": "Service unavailable"},
+                            )
 
                 # Record nonce ONLY after AEAD verification succeeds (prevents DoS cache poisoning).
                 replay_cache.add(cache_key)
+                request.state.v2_device_id = device_id
                 v2_ctx = (server_priv, client_pub, device_id, ts, nonce)
             else:
                 device_token = request.headers.get("X-Device-Token")
@@ -864,7 +891,7 @@ def create_app(
                 headers = {
                     k: v
                     for k, v in response.headers.items()
-                    if k.lower() not in ("content-length", "content-type")
+                    if k.lower() not in ("content-length", "content-type", "set-cookie")
                 }
                 headers["X-Transport-Version"] = str(TRANSPORT_VERSION_V2)
                 return JSONResponse(
