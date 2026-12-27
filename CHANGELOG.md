@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## v4.1.0 - 2026-12-27
+
+### Breaking Changes
+- **Lazy On-Demand Secret Fetching (`GET /api/v1/secrets`):** List endpoint now returns **metadata only** by default (`name`, `username`, `url`, `comments`, `category`, `is_favorite`, `tags`, `has_totp`, timestamps — omitting `password` and `totp_secret`). Full secrets are fetched on demand via `GET /api/v1/secrets/{name}` (pass `?include_secrets=true` only when explicitly required).
+
+### Added
+- Desktop UI (`ModernMainWindow`, `CommandPaletteDialog`) and Browser SPA (`server/static/app.js`) lazily fetch full secrets on **Show**, **Copy**, **Edit**, or **Check Leak**, clearing revealed passwords from the DOM on **Hide**.
+- `scm version [--check]` command in `ModernCli.py` wired to `ReleaseUpdateService`.
+- E2E assertions verifying `GET /api/v1/secrets` omits `password`/`totp_secret` and `GET /api/v1/secrets/{name}` returns the full encrypted record on demand.
+
+---
+
 ## v4.0.0 - 2026-12-27
 
 ### Breaking Changes

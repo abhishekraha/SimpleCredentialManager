@@ -16,7 +16,7 @@ if _project_root not in sys.path:
 
 try:
     from PySide6 import QtCore, QtGui, QtWidgets
-    from PySide6.QtCore import Qt, QTimer, Signal
+    from PySide6.QtCore import QEvent, Qt, QTimer, Signal
     from PySide6.QtGui import QAction, QColor, QFont, QIcon
     from PySide6.QtWidgets import (
         QApplication,
@@ -96,6 +96,9 @@ class ModernMainWindow(QMainWindow):
         self._update_status_bar()
         self._apply_theme()
         self._init_timer()
+        app_inst = QApplication.instance()
+        if app_inst is not None:
+            app_inst.installEventFilter(self)
         if not self.provider.is_unlocked():
             self._prompt_unlock_inline()
         else:
@@ -486,11 +489,24 @@ class ModernMainWindow(QMainWindow):
             except Exception:
                 self.totp_code_label.setText("Invalid Secret")
 
-        # Inactivity auto-lock check
+        # Inactivity auto-lock check (only locks after SESSION_IDLE_LOCK_SECONDS of NO user input)
         if self.provider.is_unlocked():
             elapsed = (datetime.now() - self._last_activity_time).total_seconds()
             if elapsed >= SESSION_IDLE_LOCK_SECONDS:
                 self._lock_vault()
+
+    def _reset_activity_timer(self):
+        self._last_activity_time = datetime.now()
+
+    def eventFilter(self, obj, event):
+        if event is not None and event.type() in (
+            QEvent.KeyPress,
+            QEvent.MouseButtonPress,
+            QEvent.MouseMove,
+            QEvent.Wheel,
+        ):
+            self._last_activity_time = datetime.now()
+        return super().eventFilter(obj, event)
 
     def _register_activity(self):
         self._last_activity_time = datetime.now()
@@ -515,6 +531,7 @@ class ModernMainWindow(QMainWindow):
             return
 
         all_secrets = self.provider.get_secret_records()
+        self._metadata_by_name = {s.get_name(): s for s in all_secrets}
         search_query = self.search_input.text().strip().lower()
 
         filtered = []
@@ -577,7 +594,12 @@ class ModernMainWindow(QMainWindow):
         if not item:
             return
         secret_name = item.data(Qt.UserRole)
-        self.current_secret = self.provider.get_secret(secret_name)
+        # Zero optimistic loading: render metadata from list cache ONLY.
+        # Full secret (password/totp_secret) is fetched only on Show, Copy, Edit, or Check Leak.
+        cached_map = getattr(self, "_metadata_by_name", {})
+        self.current_secret = cached_map.get(secret_name)
+        if not self.current_secret:
+            self.current_secret = self.provider.get_secret(secret_name)
         if not self.current_secret:
             return
 
@@ -699,16 +721,32 @@ class ModernMainWindow(QMainWindow):
             self.copy_user_btn.setText("✓ Copied")
             QTimer.singleShot(1500, lambda: self.copy_user_btn.setText("📋 Copy"))
 
+    def _ensure_full_secret(self):
+        """Fetches the full secret on demand when the current record is metadata-only."""
+        if not self.current_secret:
+            return None
+        if self.current_secret.get_password():
+            return self.current_secret
+        try:
+            full = self.provider.get_secret(self.current_secret.get_name())
+            if full is not None:
+                self.current_secret = full
+        except Exception:
+            pass
+        return self.current_secret
+
     def _copy_password(self):
-        if self.current_secret:
-            SecureClipboardManager.copy(self.current_secret.get_password())
+        sec = self._ensure_full_secret()
+        if sec:
+            SecureClipboardManager.copy(sec.get_password())
             self.copy_pass_btn.setText("✓ Copied")
             QTimer.singleShot(1500, lambda: self.copy_pass_btn.setText("📋 Copy"))
 
     def _copy_totp(self):
-        if self.current_secret and self.current_secret.get_totp_secret():
+        sec = self._ensure_full_secret()
+        if sec and sec.get_totp_secret():
             try:
-                res = TotpService.generate_totp(self.current_secret.get_totp_secret())
+                res = TotpService.generate_totp(sec.get_totp_secret())
                 SecureClipboardManager.copy(res["code"])
                 self.copy_totp_btn.setText("✓ Copied")
                 QTimer.singleShot(1500, lambda: self.copy_totp_btn.setText("📋 Copy Code"))
@@ -716,9 +754,10 @@ class ModernMainWindow(QMainWindow):
                 pass
 
     def _check_current_password_leak(self):
-        if not self.current_secret:
+        sec = self._ensure_full_secret()
+        if not sec:
             return
-        pwd = self.current_secret.get_password()
+        pwd = sec.get_password()
         if not pwd:
             self.leak_status_label.setText("<span style='color: #F59E0B;'>⚠️ Password is empty</span>")
             self.leak_status_label.show()
@@ -757,8 +796,10 @@ class ModernMainWindow(QMainWindow):
         if not self.current_secret:
             return
         if self.password_val.text() == "••••••••••••":
-            self.password_val.setText(self.current_secret.get_password())
-            self.toggle_pass_btn.setText("🙈 Hide")
+            sec = self._ensure_full_secret()
+            if sec:
+                self.password_val.setText(sec.get_password())
+                self.toggle_pass_btn.setText("🙈 Hide")
         else:
             self.password_val.setText("••••••••••••")
             self.toggle_pass_btn.setText("👁️ Show")

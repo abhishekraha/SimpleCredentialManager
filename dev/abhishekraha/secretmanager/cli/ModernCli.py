@@ -616,6 +616,29 @@ def devices_token(
         console.print(f"[dim]Single-use; expires in 2h 0m if unused. Active pending tokens: {active_count}[/dim]")
 
 
+@app.command("version", help="Show the installed SCM version and optionally check for updates.")
+def version_cmd(
+    check: bool = typer.Option(False, "--check", help="Check GitHub Releases for a newer version."),
+):
+    """Displays the current SCM version and optionally checks for updates."""
+    from dev.abhishekraha.secretmanager.config.SecretManagerConfig import APP_VERSION
+    from dev.abhishekraha.secretmanager.core.ReleaseUpdateService import ReleaseUpdateService
+
+    console.print(f"[bold cyan]Simple Credential Manager[/bold cyan] {APP_VERSION}")
+    if check:
+        status = ReleaseUpdateService().check_for_updates()
+        if status.get("update_available"):
+            latest = status.get("latest_version", "unknown")
+            url = status.get("release_url", "")
+            console.print(f"[bold yellow]Update available:[/bold yellow] {latest}")
+            if url:
+                console.print(f"[dim]Download: {url}[/dim]")
+        elif status.get("error"):
+            console.print(f"[yellow]Unable to check for updates: {status['error']}[/yellow]")
+        else:
+            console.print("[bold green]You are on the latest release.[/bold green]")
+
+
 def main():
     """CLI entry point for package and scripts."""
     app()
