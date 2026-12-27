@@ -276,21 +276,21 @@ Stale (&gt;365d):    0
 
         <div id="os-windows" class="os-tab-content active">
           <div class="code-snippet">
-            <code>git clone https://github.com/abhishekraha/SimpleCredentialManager.git<br>cd SimpleCredentialManager<br>python -m venv .venv<br>.\.venv\Scripts\Activate.ps1<br>python -m pip install -r requirements.txt</code>
+            <code>git clone https://github.com/abhishekraha/SimpleCredentialManager.git<br>cd SimpleCredentialManager<br># Using python + pip:<br>python -m venv .venv<br>.\.venv\Scripts\Activate.ps1<br>python -m pip install -r requirements.txt<br><br># Or using uv:<br>uv venv &amp;&amp; uv pip install -r requirements.txt</code>
             <button class="copy-btn" onclick="copyCode(this, 'git clone https://github.com/abhishekraha/SimpleCredentialManager.git\ncd SimpleCredentialManager\npython -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\npython -m pip install -r requirements.txt')">Copy</button>
           </div>
         </div>
 
         <div id="os-macos" class="os-tab-content">
           <div class="code-snippet">
-            <code>git clone https://github.com/abhishekraha/SimpleCredentialManager.git<br>cd SimpleCredentialManager<br>python3 -m venv .venv &amp;&amp; source .venv/bin/activate<br>python3 -m pip install -r requirements.txt</code>
+            <code>git clone https://github.com/abhishekraha/SimpleCredentialManager.git<br>cd SimpleCredentialManager<br># Using python + pip:<br>python3 -m venv .venv &amp;&amp; source .venv/bin/activate<br>python3 -m pip install -r requirements.txt<br><br># Or using uv:<br>uv venv &amp;&amp; uv pip install -r requirements.txt</code>
             <button class="copy-btn" onclick="copyCode(this, 'git clone https://github.com/abhishekraha/SimpleCredentialManager.git\ncd SimpleCredentialManager\npython3 -m venv .venv && source .venv/bin/activate\npython3 -m pip install -r requirements.txt')">Copy</button>
           </div>
         </div>
 
         <div id="os-linux" class="os-tab-content">
           <div class="code-snippet">
-            <code>sudo apt install python3-tk xclip   # Debian/Ubuntu; use wl-clipboard on Wayland<br>git clone https://github.com/abhishekraha/SimpleCredentialManager.git<br>cd SimpleCredentialManager<br>python3 -m venv .venv &amp;&amp; source .venv/bin/activate<br>python3 -m pip install -r requirements.txt</code>
+            <code>sudo apt install python3-tk xclip   # Debian/Ubuntu; use wl-clipboard on Wayland<br>git clone https://github.com/abhishekraha/SimpleCredentialManager.git<br>cd SimpleCredentialManager<br># Using python + pip:<br>python3 -m venv .venv &amp;&amp; source .venv/bin/activate<br>python3 -m pip install -r requirements.txt<br><br># Or using uv:<br>uv venv &amp;&amp; uv pip install -r requirements.txt</code>
             <button class="copy-btn" onclick="copyCode(this, 'sudo apt install python3-tk xclip\ngit clone https://github.com/abhishekraha/SimpleCredentialManager.git\ncd SimpleCredentialManager\npython3 -m venv .venv && source .venv/bin/activate\npython3 -m pip install -r requirements.txt')">Copy</button>
           </div>
         </div>
@@ -406,7 +406,8 @@ Stale (&gt;365d):    0
                 <tbody>
                   <tr><td><strong>Device approval</strong></td><td>Host must approve every client before unlock</td></tr>
                   <tr><td><strong>Gatekeeper</strong></td><td>Unknown or revoked devices get a generic <code>404</code></td></tr>
-                  <tr><td><strong>Encryption</strong></td><td>X25519 AES-256-GCM on desktop/CLI; browser uses v1 + TLS</td></tr>
+                  <tr><td><strong>Encryption</strong></td><td>X25519 AES-256-GCM on desktop, CLI &amp; browser</td></tr>
+                  <tr><td><strong>MCP Server</strong></td><td>Bundled read-only <code>/mcp</code> for <code>mcp-allowed</code> secrets</td></tr>
                   <tr><td><strong>Deployment</strong></td><td>Native launcher scripts, CLI, or Docker Compose</td></tr>
                 </tbody>
               </table>
@@ -510,6 +511,14 @@ Stale (&gt;365d):    0
           </div>
           <h3 class="feature-title">Device Registration Guide</h3>
           <p class="feature-text">Step-by-step web browser and desktop client enrollment, fingerprint verification, approval, and revocation.</p>
+        </a>
+
+        <a class="feature-card link-card purple" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/mcp-server.md" target="_blank" rel="noopener">
+          <div class="feature-icon-wrapper">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>
+          </div>
+          <h3 class="feature-title">MCP Server Guide</h3>
+          <p class="feature-text">Connect AI agents over encrypted v2 X25519 transport using bundled <code>/mcp</code>, <code>mcp-allowed</code> tags, and <code>scm mcp bridge</code>.</p>
         </a>
 
         <a class="feature-card link-card" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/security.md" target="_blank" rel="noopener">
@@ -623,6 +632,21 @@ Stale (&gt;365d):    0
             <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> 6-digit, 30-second, SHA-1 defaults with live countdown</li>
             <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> CLI <code>scm totp NAME --clip</code> and desktop click-to-copy</li>
             <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> No camera QR scanning; TOTP secrets live in the encrypted payload</li>
+          </ul>
+        </div>
+
+        <div class="feature-card purple">
+          <div class="feature-icon-wrapper">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>
+          </div>
+          <h3 class="feature-title">Bundled MCP Server</h3>
+          <p class="feature-text">
+            Expose only explicitly tagged secrets to AI coding agents over the same Server Mode device handshake and v2 X25519 E2E encryption.
+          </p>
+          <ul class="feature-list">
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Strictly read-only, scoped to <code>mcp-allowed</code> tags</li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <code>list_secrets</code> metadata-only; <code>get_totp</code> code-only</li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <code>scm mcp enroll</code> &amp; <code>scm mcp bridge</code> stdio adapter</li>
           </ul>
         </div>
 
@@ -748,6 +772,48 @@ Stale (&gt;365d):    0
           </div>
           <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 1rem;">
             If <code>scm</code> is not on your <code>PATH</code>, use <code>python SimpleCredentialManagerCli.py</code>. Unapproved or revoked clients receive <code>404 {"detail":"Service unavailable"}</code> on protected endpoints by design.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Bundled MCP Server Section -->
+  <section id="mcp" class="section">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-tag">AI Agent Access</div>
+        <h2 class="section-title">Bundled MCP Server</h2>
+        <p class="section-desc">
+          Give AI coding agents read-only access to explicitly tagged credentials over the same device handshake and v2 X25519 bidirectional E2E encrypted transport &mdash; no extra server or dependencies required.
+        </p>
+      </div>
+
+      <div class="modes-grid" style="max-width: 960px; margin: 0 auto 2rem;">
+        <div class="mode-detail-panel active" style="display: block;">
+          <table class="info-table" style="width: 100%; border-collapse: collapse; margin-bottom: 1.5rem;">
+            <tbody>
+              <tr>
+                <td style="padding: 0.65rem 0.75rem; font-weight: 600; white-space: nowrap; border-bottom: 1px solid var(--border-subtle);">Tag-scoped reads</td>
+                <td style="padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border-subtle); color: var(--text-muted);">Only secrets tagged <code>mcp-allowed</code> are visible. <code>list_secrets</code> returns metadata only; <code>get_totp</code> returns the 6-digit code only (never the raw seed).</td>
+              </tr>
+              <tr>
+                <td style="padding: 0.65rem 0.75rem; font-weight: 600; white-space: nowrap; border-bottom: 1px solid var(--border-subtle);">Device handshake</td>
+                <td style="padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border-subtle); color: var(--text-muted);">Enroll with a single-use token, verify the fingerprint, and approve on the server host. Revoked agents immediately receive <code>404</code>.</td>
+              </tr>
+              <tr>
+                <td style="padding: 0.65rem 0.75rem; font-weight: 600; white-space: nowrap;">E2E stdio bridge</td>
+                <td style="padding: 0.65rem 0.75rem; color: var(--text-muted);"><code>scm mcp bridge</code> relays plain JSON-RPC 2.0 over <code>stdio</code> to <code>POST /mcp</code> encrypted with X25519 + AES-256-GCM, and locks on exit.</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="code-snippet">
+            <code># 1. Enroll the AI agent machine<br>scm mcp enroll --server https://scm.example.com --secret &lt;TOKEN&gt; --name "AI-Agent"<br><br># 2. Approve on the server host<br>scm server devices approve &lt;DEVICE_FINGERPRINT&gt;<br><br># 3. Run the encrypted stdio bridge (from your MCP client config)<br>SCM_MASTER_PASSWORD="&lt;password&gt;" scm mcp bridge --server https://scm.example.com</code>
+            <button class="copy-btn" onclick="copyCode(this, 'scm mcp enroll --server https://scm.example.com --secret <TOKEN> --name &quot;AI-Agent&quot;\nscm server devices approve <DEVICE_FINGERPRINT>\nSCM_MASTER_PASSWORD=&quot;<password>&quot; scm mcp bridge --server https://scm.example.com')">Copy</button>
+          </div>
+          <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 0.85rem;">
+            See the full <a href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/mcp-server.md" target="_blank" rel="noopener" style="color: var(--cyan-400); text-decoration: underline;">MCP Server Guide</a> for Claude Desktop / Cursor JSON config examples, <code>uv</code> usage, and troubleshooting.
           </p>
         </div>
       </div>

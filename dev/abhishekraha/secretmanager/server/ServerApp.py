@@ -14,6 +14,7 @@ from dev.abhishekraha.secretmanager.core.SecretManagerService import SecretManag
 from dev.abhishekraha.secretmanager.core.TotpService import TotpService
 from dev.abhishekraha.secretmanager.model.Secret import Secret
 from dev.abhishekraha.secretmanager.server.DeviceRegistry import DeviceRegistry
+from dev.abhishekraha.secretmanager.server.McpHandler import handle_mcp_request
 from dev.abhishekraha.secretmanager.server.SessionManager import ServerSessionManager
 from dev.abhishekraha.secretmanager.server.TransportCrypto import (
     ReplayCache,
@@ -592,6 +593,30 @@ def create_app(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Failed to generate TOTP: {exc}",
             )
+
+    # Bundled MCP Endpoint (protected by the same device gatekeeper + v2 E2E + session auth)
+    @api_router.post("/mcp")
+    async def mcp_endpoint(
+        request: Request,
+        _session: str = Depends(require_session),
+        device_id: str = Depends(get_current_device_id),
+    ):
+        try:
+            body = await request.json()
+        except Exception:
+            return JSONResponse(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                content={"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}},
+            )
+        result = handle_mcp_request(
+            body,
+            service=svc,
+            device_id=device_id,
+            client_ip=_client_ip(request),
+        )
+        if result is None:
+            return Response(status_code=status.HTTP_202_ACCEPTED)
+        return JSONResponse(content=result)
 
     # Mount routes on root and on subpath prefix if provided
     # Static Files and HTML Dashboard routes

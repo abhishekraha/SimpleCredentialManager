@@ -50,7 +50,13 @@ Present concise, multiple-choice questions and wait for the user's answers:
 
 ### Path A — Local Desktop App & CLI
 
-1. Create and activate `.venv` (if not already present) and install full dependencies:
+1. Create and activate `.venv` (if not already present) and install full dependencies (use `uv` if installed, otherwise standard `python` + `pip`):
+   - **Using `uv` (any OS):**
+     ```bash
+     uv venv
+     uv pip install -r requirements.txt
+     # Optional editable CLI command `scm`: uv pip install -e .
+     ```
    - **Windows (PowerShell):**
      ```powershell
      python -m venv .venv
@@ -94,7 +100,12 @@ Present concise, multiple-choice questions and wait for the user's answers:
 
 ### Path C — Self-Hosted Server Mode (Native, No Docker)
 
-1. Install minimal server dependencies (no `PySide6` needed on headless hosts):
+1. Install minimal server dependencies (no `PySide6` needed on headless hosts; use `uv` if installed, otherwise `python` + `pip`):
+   - **Using `uv` (any OS):**
+     ```bash
+     uv venv
+     uv pip install -r container/requirements-server.txt
+     ```
    - **Windows (PowerShell):**
      ```powershell
      python -m venv .venv

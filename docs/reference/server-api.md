@@ -57,18 +57,26 @@ For non-exempt requests:
 - Unknown/pending/revoked token → `404 {"detail": "Service unavailable"}`.
 - The server logs a `WARNING` with method, path, client IP, and (when the token matches a known device) device ID, status, fingerprint, and an approve hint. Raw device tokens are never logged.
 
-### Transport payload encryption
+### Transport payload encryption (v2 X25519 E2E & legacy v1)
 
-For `POST`, `PUT`, and `PATCH` requests, the middleware reads the request body and parses JSON. If the body is a JSON object containing both `"iv"` and `"ciphertext"`, it treats the body as an encrypted envelope:
+SCM supports two transport encryption modes:
 
-- Key: `HKDF-SHA256(ikm=device_token, salt="scm-transport-v1", info="scm-payload-encryption-v1", length=32)`
-- Cipher: AES-256-GCM with a random 12-byte nonce
-- Envelope: `{"iv": "<base64 nonce>", "ciphertext": "<base64 ciphertext+tag>"}`
-- Decryption uses the request's `X-Device-Token`.
-- Invalid/malformed envelope → `400 {"detail": "Failed to decrypt transport payload: invalid or malformed data"}`
-- Encrypted envelope with no `X-Device-Token` (for example on an exempt enrollment route) → `400 {"detail": "Device token required for encrypted payload"}`
+1. **v2 X25519 bidirectional E2E (recommended; default on desktop, CLI, browser, and MCP):**
+   - Requests include `X-Transport-Version: 2`, `X-Device-Id`, `X-Timestamp`, and `X-Nonce` (with replay rejection).
+   - Both request **and** response payloads are encrypted with AES-256-GCM using directional keys derived from the device/server X25519 ECDH shared secret (`C2S` and `S2C` AAD bindings).
+   - Session tokens are never sent in cleartext: they travel inside the encrypted body (`_scm_session_token`) or `X-Session-Envelope` header on `GET`/`DELETE`, and are strictly bound to `device_id`.
+   - The browser SPA uses the offline vendored bundle `static/vendor/scm-crypto-v2.bundle.js` (zero CDN).
+2. **v1 request-only encryption (legacy fallback):**
+   - For `POST`, `PUT`, and `PATCH` JSON objects containing both `"iv"` and `"ciphertext"`, the middleware decrypts using `HKDF-SHA256(ikm=device_token, salt="scm-transport-v1", info="scm-payload-encryption-v1", length=32)`.
+   - Responses are plain JSON in v1 mode; always use HTTPS/TLS in production.
 
-Plain JSON bodies are accepted as-is on any route, including enrollment and authenticated routes. Non-JSON bodies are skipped by this payload layer. This layer decrypts **request bodies only**; server responses are normal JSON (no response encryption is implemented server-side), so use HTTPS/TLS in production. The desktop remote client encrypts POST/PUT bodies when it has a device token, and the web dashboard encrypts via WebCrypto with a plaintext fallback if WebCrypto fails.
+Invalid/malformed envelopes return `400 {"detail": "Failed to decrypt transport payload: invalid or malformed data"}`.
+
+### Additional v4.x endpoints
+
+- `GET /api/v1/secrets` — returns **metadata only** by default (no optimistic loading of passwords or TOTP seeds; fetch individual secrets on demand).
+- `GET/POST /api/v1/auth/ping` — refreshes the calling session's 60-second inactivity timer while the user is actively interacting (vs. `/api/v1/auth/status`, which checks status without extending idle time).
+- `POST /mcp` — bundled read-only JSON-RPC 2.0 MCP endpoint behind the same device gatekeeper, v2 E2E encryption, and device-bound session auth; strictly scoped to secrets tagged `mcp-allowed`. See the [MCP Server Guide](../mcp-server.md).
 
 ## Routes
 

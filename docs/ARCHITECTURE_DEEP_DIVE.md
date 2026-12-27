@@ -116,7 +116,7 @@ Defined in `config/SecretManagerConfig.py`:
   remote_client.json                           # remote client enrollment config (0600 on POSIX)
 ```
 
-The package version is `v3.2.0` (`SecretManagerConfig.APP_VERSION`, kept in sync with `pyproject.toml`).
+The package version is `v4.2.0` (`SecretManagerConfig.APP_VERSION`, kept in sync with `pyproject.toml`).
 
 ## 4. Authentication and vault lifecycle
 

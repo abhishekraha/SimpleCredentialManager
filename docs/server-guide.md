@@ -6,10 +6,12 @@ SCM Server Mode runs a FastAPI service and web dashboard backed by the same encr
 
 - Web dashboard at `/` and enrollment page at `/enroll`.
 - REST API under `/api/v1/` (see the [Server API Reference](reference/server-api.md)).
-- Device registry (`devices.json`) with one active enrollment token and per-device `PENDING` / `APPROVED` / `REVOKED` status.
-- Device gatekeeper: every protected endpoint requires an approved `X-Device-Token`; missing, unknown, pending, or revoked tokens receive `404 {"detail":"Service unavailable"}`.
-- Transport encryption: clients with a device token encrypt POST/PUT/PATCH JSON bodies with AES-256-GCM using a key derived from the device token (HKDF-SHA256). The server decrypts these payloads before routing and returns normal JSON responses. TLS is still required in production because response bodies, headers, URLs, and the device token itself are not encrypted by this payload layer.
-- Session management: successful master-password unlock issues a session token (`scm_session` cookie and `X-Session-Token`/`Authorization: Bearer` support). Sessions are in-memory with a 60-second idle timeout checked when a session is validated (there is no background sweeper). When no active sessions remain, the vault locks and derived key material is cleared; `/api/v1/auth/lock` locks the vault immediately even if other sessions exist.
+- Device registry (`devices.json`) supporting multi-user single-use enrollment tokens (`scm server devices token --generate`, 2h TTL, SHA-256 tombstones with opaque `ENR-XXXXXX` rejection codes) and per-device `PENDING` / `APPROVED` / `REVOKED` status.
+- Device gatekeeper: every protected endpoint requires an approved device credential; missing, unknown, pending, or revoked devices receive `404 {"detail":"Service unavailable"}`.
+- Transport encryption: desktop, CLI, browser (using offline vendored `@noble` crypto — zero CDN), and MCP clients use **v2 X25519 bidirectional E2E** AES-256-GCM encryption with server key pinning, replay protection, and device-bound session tokens (`_scm_session_token` / `X-Session-Envelope`). Legacy v1 request-only encryption remains for backwards compatibility; TLS is still strongly recommended in production.
+- Lazy on-demand secret loading: `GET /api/v1/secrets` returns metadata only by default (passwords and TOTP seeds are fetched strictly when a user clicks Show/Copy).
+- Bundled read-only MCP server: `POST /mcp` exposes only secrets tagged `mcp-allowed` to approved AI-agent devices via `scm mcp enroll` and `scm mcp bridge` (see the [MCP Server Guide](mcp-server.md)).
+- Session management: successful master-password unlock issues a session token bound to the device. Sessions are in-memory with a 60-second idle timeout reset by active user requests (`/api/v1/auth/ping` while active, `/api/v1/auth/status` when idle). When no active sessions remain, the vault locks and derived key material is cleared; `/api/v1/auth/lock` locks immediately.
 
 ## Run the server
 
@@ -314,4 +316,4 @@ Notes:
 - Back up both volumes while locked/stopped and store backups encrypted.
 - Remember that `vault.scmdb` holds all secrets in encrypted form and `.metadata` holds the verifier/salt; protect the server host accordingly.
 
-For endpoint details, see the [Server API Reference](reference/server-api.md). For security internals and limitations, see [Security Model](security.md).
+For endpoint details, see the [Server API Reference](reference/server-api.md). For AI-agent access over the bundled `POST /mcp` endpoint (`mcp-allowed` read-only tools + `scm mcp enroll`/`bridge`), see the [MCP Server Guide](mcp-server.md). For security internals and limitations, see [Security Model](security.md).

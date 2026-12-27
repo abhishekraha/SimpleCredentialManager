@@ -45,9 +45,15 @@ devices_app = typer.Typer(
     help="Manage enrolled client devices and tokens.",
     no_args_is_help=True,
 )
+mcp_app = typer.Typer(
+    name="mcp",
+    help="Enroll and bridge AI agents to SCM Server Mode /mcp over v2 X25519 E2E encryption.",
+    no_args_is_help=True,
+)
 
 server_app.add_typer(devices_app, name="devices")
 app.add_typer(server_app, name="server")
+app.add_typer(mcp_app, name="mcp")
 
 console = Console()
 err_console = Console(stderr=True)
@@ -614,6 +620,107 @@ def devices_token(
         console.print(f"[bold green]New unique enrollment token:[/bold green] [bold cyan]{current_token}[/bold cyan]")
         console.print(f"Enrollment URL: [yellow]/enroll?secret={current_token}[/yellow]")
         console.print(f"[dim]Single-use; expires in 2h 0m if unused. Active pending tokens: {active_count}[/dim]")
+
+
+@mcp_app.command("enroll", help="Enroll this machine as an approved MCP AI-agent device (v2 X25519).")
+def mcp_enroll(
+    server: str = typer.Option("http://127.0.0.1:8080", "--server", "-s", help="SCM server base URL."),
+    secret: str = typer.Option(..., "--secret", help="Single-use enrollment token from 'scm server devices token --generate'."),
+    name: str = typer.Option("MCP-Agent", "--name", "-n", help="Friendly device name shown to the server admin."),
+    config: Optional[str] = typer.Option(None, "--config", help="Optional path for remote_client.json."),
+):
+    """Generates a local X25519 keypair, enrolls with /api/v1/devices/enroll, and pins the server key."""
+    from dev.abhishekraha.secretmanager.providers.RemoteHttpClient import RemoteHttpClient
+
+    client = RemoteHttpClient(server_url=server, config_path=config)
+    try:
+        result = client.enroll_device(secret, name)
+    except Exception as exc:
+        err_console.print(f"[bold red]MCP enrollment failed:[/bold red] {exc}")
+        raise typer.Exit(code=1)
+
+    fp = result.get("fingerprint") or client.fingerprint
+    dev_id = result.get("device_id") or client.device_id
+    server_fp = result.get("server_fingerprint") or client.server_fingerprint
+
+    console.print(f"[bold green]Enrolled MCP device '{name}' (PENDING approval)[/bold green]")
+    console.print(f"[bold cyan]Device ID:[/bold cyan] {dev_id}")
+    console.print(f"[bold cyan]Device Fingerprint:[/bold cyan] {fp}")
+    if server_fp:
+        console.print(f"[bold cyan]Pinned Server Fingerprint (verify vs 'scm server key --show'):[/bold cyan] {server_fp}")
+    console.print(f"\n[bold yellow]Approve on server host:[/bold yellow] scm server devices approve {fp}")
+
+
+@mcp_app.command("bridge", help="Run a stdio MCP bridge forwarding JSON-RPC over v2 X25519 E2E to /mcp.")
+def mcp_bridge(
+    server: str = typer.Option("http://127.0.0.1:8080", "--server", "-s", help="SCM server base URL."),
+    config: Optional[str] = typer.Option(None, "--config", help="Optional path for remote_client.json."),
+):
+    """Relays stdio MCP JSON-RPC messages to the server's /mcp endpoint using v2 X25519 encryption."""
+    import os
+    from dev.abhishekraha.secretmanager.providers.RemoteHttpClient import RemoteHttpClient
+
+    client = RemoteHttpClient(server_url=server, config_path=config)
+    if not client.is_enrolled():
+        err_console.print(
+            "[bold red]MCP device is not enrolled.[/bold red] "
+            "Run 'scm mcp enroll --server <URL> --secret <TOKEN> --name <NAME>' first."
+        )
+        raise typer.Exit(code=1)
+
+    master_password = os.environ.get("SCM_MASTER_PASSWORD", "")
+    if not master_password:
+        err_console.print(
+            "[bold red]SCM_MASTER_PASSWORD environment variable is required for non-interactive MCP bridge unlock.[/bold red]"
+        )
+        raise typer.Exit(code=1)
+
+    try:
+        client.verify_pinned_server_key()
+        unlock_resp = client.post_encrypted("/api/v1/auth/unlock", {"password": master_password})
+    except Exception as exc:
+        err_console.print(f"[bold red]Failed to unlock SCM server for MCP bridge:[/bold red] {exc}")
+        raise typer.Exit(code=1)
+
+    session_token = unlock_resp.get("token") if isinstance(unlock_resp, dict) else None
+    if not session_token:
+        err_console.print("[bold red]Unlock rejected by SCM server.[/bold red]")
+        raise typer.Exit(code=1)
+
+    # IMPORTANT: stdout is strictly reserved for MCP JSON-RPC messages; log only to stderr.
+    try:
+        for line in sys.stdin:
+            raw = line.strip()
+            if not raw:
+                continue
+            try:
+                msg = json.loads(raw)
+            except json.JSONDecodeError:
+                err_resp = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}
+                sys.stdout.write(json.dumps(err_resp) + "\n")
+                sys.stdout.flush()
+                continue
+
+            is_notification = isinstance(msg, dict) and "id" not in msg
+            try:
+                resp = client.post_encrypted("/mcp", msg, session_token=session_token)
+            except Exception as exc:
+                if is_notification:
+                    continue
+                resp = {
+                    "jsonrpc": "2.0",
+                    "id": msg.get("id") if isinstance(msg, dict) else None,
+                    "error": {"code": -32000, "message": str(exc)},
+                }
+
+            if not is_notification and isinstance(resp, dict):
+                sys.stdout.write(json.dumps(resp) + "\n")
+                sys.stdout.flush()
+    finally:
+        try:
+            client.post_encrypted("/api/v1/auth/lock", {}, session_token=session_token)
+        except Exception:
+            pass
 
 
 @app.command("version", help="Show the installed SCM version and optionally check for updates.")

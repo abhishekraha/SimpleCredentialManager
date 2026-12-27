@@ -138,6 +138,14 @@ If no explicit flag selects a UI, the saved UI preference (`modern` or `classic`
 
 ## Notes and shell behavior
 
+### Version and MCP commands
+
+- `scm version [--check]` — display the installed SCM version and optionally check GitHub Releases for a newer version.
+- `scm mcp enroll --server <URL> --secret <TOKEN> [--name <NAME>] [--config <PATH>]` — generate a local X25519 keypair, enroll as a pending AI-agent device, pin the server fingerprint, and print the approval command.
+- `scm mcp bridge --server <URL> [--config <PATH>]` — run a stdio MCP JSON-RPC bridge forwarding to `POST /mcp` over v2 X25519 E2E encryption using `SCM_MASTER_PASSWORD`. Locks the session on exit. See the [MCP Server Guide](../mcp-server.md).
+
+## Notes
+
 - Passwords entered interactively are hidden where the terminal supports it.
 - `get --json` prints the secret payload (including the plaintext password and TOTP secret) to stdout. Output goes through Rich's console, so markup-like brackets in a value can be interpreted as console markup; avoid relying on byte-exact JSON for arbitrary bracket-heavy values. For programmatic access, use the [Server API](server-api.md).
 - The modern CLI does not implement export, import, bulk insert, or master-password change; use `scm interactive` / `--legacy` or the classic UI.

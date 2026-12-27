@@ -5,7 +5,7 @@ This guide gets you from a fresh checkout to an unlocked local vault. If you wan
 ## Requirements
 
 - **Python 3.9 or newer** (the project targets Python 3.9 in `pyproject.toml` and CI).
-- `pip` and a virtual environment is recommended.
+- Either **`uv`** (recommended, fast virtual environment management) **or** standard `python` + `pip`.
 - The modern desktop UI uses **PySide6**, installed by `requirements.txt`.
 - The classic Tkinter UI requires your platform's Python Tk bindings (for example, `python3-tk` on Debian/Ubuntu).
 - On Linux, clipboard copying works best with `wl-copy` (Wayland), `xclip`, or `xsel`. The app falls back to Tkinter or platform commands where available.
@@ -15,9 +15,32 @@ This guide gets you from a fresh checkout to an unlocked local vault. If you wan
 
 ## Install from source
 
+Clone the repository first:
+
 ```bash
 git clone https://github.com/abhishekraha/SimpleCredentialManager.git
 cd SimpleCredentialManager
+```
+
+### Option 1: Using `uv` (recommended)
+
+```bash
+uv venv
+uv pip install -r requirements.txt
+# Optional: install editable CLI/GUI commands (`scm`, `scm-gui`)
+uv pip install -e .
+```
+
+Run with `uv run` (or activate `.venv`):
+
+```bash
+uv run SimpleCredentialManagerUi.py
+uv run SimpleCredentialManagerCli.py
+```
+
+### Option 2: Using `python` + `pip`
+
+```bash
 python -m venv .venv
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
@@ -33,7 +56,7 @@ Activate the virtual environment first if your shell requires it:
 source .venv/bin/activate
 ```
 
-The packages expose two commands when installed as an editable package (`pip install -e .`): `scm` and `scm-gui`. Running the repository scripts directly also works:
+The packages expose two commands when installed as an editable package (`pip install -e .` or `uv pip install -e .`): `scm` and `scm-gui`. Running the repository scripts directly also works:
 
 ```bash
 python SimpleCredentialManagerUi.py

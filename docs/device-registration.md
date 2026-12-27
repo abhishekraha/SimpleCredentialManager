@@ -32,26 +32,24 @@ Make sure both of these are done on the **server host**:
 
 ---
 
-## Step 1: Get your enrollment secret (Server Host)
+## Step 1: Generate an enrollment token (Server Host)
 
-The server generates a single active enrollment secret automatically and stores it in `devices.json`. You will also see it printed in the startup banner when the server launches.
-
-To display it anytime:
+Generate a unique, **single-use** enrollment token (valid for 2 hours). Multiple users or devices can each receive their own token concurrently without invalidating each other's tokens. Used or expired tokens are tracked as SHA-256 tombstones (24h) and return an opaque `ENR-XXXXXX` reference code on rejection so admins can diagnose root cause in server logs without leaking token state.
 
 ```bash
 # Native (no Docker)
-python SimpleCredentialManagerCli.py server devices token --show
+python SimpleCredentialManagerCli.py server devices token --generate
 # (or: scm server devices token --generate)
 
 # Docker
 docker compose -f container/docker-compose.yml exec scm scm server devices token --generate
 ```
 
-> **Tip:** Keep this secret private. Once you have finished enrolling your devices, you can rotate it so old links can no longer register new devices:
+> **Tip:** Keep enrollment tokens private. You can also clear/rotate all pending tokens anytime with:
 > ```bash
 > scm server devices token --rotate
 > ```
-> Rotating the enrollment secret does **not** disconnect already-approved devices.
+> Rotating or generating enrollment tokens does **not** disconnect already-approved devices.
 
 ---
 

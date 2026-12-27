@@ -10,6 +10,7 @@ Welcome to the Simple Credential Manager (SCM) documentation. These guides are o
 | Everyday users | [User Guide](user-guide.md) | Desktop surfaces, CLI workflows, TOTP, password health, HIBP checks, backups, lockout, and wipe. |
 | Server administrators | [Server Guide](server-guide.md) | Running Server Mode natively (no Docker) or with Docker Compose, reverse proxies, logs, and backups. |
 | Device onboarding | [Device Registration Guide](device-registration.md) | Step-by-step guide to enrolling web browsers and desktop clients, verifying fingerprints, and approving/revoking devices. |
+| AI agents (MCP) | [MCP Server Guide](mcp-server.md) | Bundled `POST /mcp` endpoint, `mcp-allowed` tag scoping, `scm mcp enroll`/`bridge`, and stdio client config examples. |
 | Security reviewers | [Security Model](security.md) | Active cryptography, storage format, memory/clipboard handling, server defenses, threat model, and limitations. |
 | Anyone debugging | [Troubleshooting](troubleshooting.md) | Common setup, login, enrollment, Docker, reverse-proxy, lockout, and migration problems. |
 
