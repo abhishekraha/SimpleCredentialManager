@@ -4,14 +4,13 @@ from unittest.mock import patch, MagicMock
 try:
     from PySide6.QtCore import QRect
     from PySide6.QtWidgets import QApplication
+    from dev.abhishekraha.secretmanager.utils.GlobalHotkeyService import (
+        GlobalHotkeyService,
+        get_active_screen_geometry,
+    )
     HAS_QT = True
 except ImportError:
     HAS_QT = False
-
-from dev.abhishekraha.secretmanager.utils.GlobalHotkeyService import (
-    GlobalHotkeyService,
-    get_active_screen_geometry,
-)
 
 
 @unittest.skipUnless(HAS_QT, "PySide6 / Qt GUI libraries unavailable")

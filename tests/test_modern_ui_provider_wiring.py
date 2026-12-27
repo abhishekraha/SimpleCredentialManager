@@ -115,6 +115,7 @@ class TestUiCliArgsParsing(unittest.TestCase):
         self.assertTrue(args.tray)
 
 
+@unittest.skipUnless(HAS_QT, "PySide6 / Qt GUI libraries unavailable")
 class TestRunModernUiIntegrationWiring(unittest.TestCase):
     @patch("dev.abhishekraha.secretmanager.utils.GlobalHotkeyService.GlobalHotkeyService")
     @patch("dev.abhishekraha.secretmanager.ui.SystemTrayManager.SystemTrayManager")
