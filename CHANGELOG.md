@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## v4.2.0 - 2026-12-27
+
+### Added
+- **Browser SPA v2 X25519 (Plain-HTTP LAN Support):** Vendored audited, zero-CDN pure-JS crypto (`@noble/curves@1.8.1`, `@noble/ciphers@1.2.1`, `@noble/hashes@1.7.1`, 22.9 KB) into `dev/abhishekraha/secretmanager/server/static/vendor/scm-crypto-v2.bundle.js` (SHA-256 verified in `vendor/README.md`). Migrated `server/static/app.js` to full bidirectional v2 X25519 + HKDF-SHA256 + AES-256-GCM encryption with encrypted `_scm_session_token` / `X-Session-Envelope` headers and server key pinning.
+- **Ephemeral Forward-Secrecy Primitives:** Added `derive_hybrid_session_key`, `encrypt_ephemeral_envelope`, and `decrypt_ephemeral_envelope` to `TransportCrypto.py` combining static and ephemeral X25519 secrets via HKDF-SHA256.
+- **Modern Desktop UI Update Check:** Wired non-blocking, offline-safe `ReleaseUpdateService.check_for_updates()` into `ModernMainWindow` (status-bar notification when a newer release exists).
+- **Tests:** Added ephemeral PFS tests and Python ↔ JS cross-compatibility test (using `node` when available) in `tests/test_transport_crypto_v2.py`.
+
+### Fixed
+- Synced remaining `scm server devices token --show` documentation references to `--generate` across `README.md`, `docs/device-registration.md`, `docs/server-guide.md`, `docs/troubleshooting.md`, and `docs/index.html`.
+
+---
+
 ## v4.1.0 - 2026-12-27
 
 ### Breaking Changes

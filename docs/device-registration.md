@@ -41,10 +41,10 @@ To display it anytime:
 ```bash
 # Native (no Docker)
 python SimpleCredentialManagerCli.py server devices token --show
-# (or: scm server devices token --show)
+# (or: scm server devices token --generate)
 
 # Docker
-docker compose -f container/docker-compose.yml exec scm scm server devices token --show
+docker compose -f container/docker-compose.yml exec scm scm server devices token --generate
 ```
 
 > **Tip:** Keep this secret private. Once you have finished enrolling your devices, you can rotate it so old links can no longer register new devices:
@@ -134,7 +134,7 @@ Within a couple of seconds, your browser or desktop client will detect the appro
 
 | Task | Native (no Docker) | Docker Compose |
 |---|---|---|
-| Show enrollment secret | `scm server devices token --show` | `docker compose -f container/docker-compose.yml exec scm scm server devices token --show` |
+| Show enrollment secret | `scm server devices token --generate` | `docker compose -f container/docker-compose.yml exec scm scm server devices token --generate` |
 | Rotate enrollment secret | `scm server devices token --rotate` | `docker compose -f container/docker-compose.yml exec scm scm server devices token --rotate` |
 | List all devices | `scm server devices list` | `docker compose -f container/docker-compose.yml exec scm scm server devices list` |
 | Approve a device | `scm server devices approve <id_or_fp>` | `docker compose -f container/docker-compose.yml exec scm scm server devices approve <id_or_fp>` |
@@ -159,7 +159,7 @@ Within a couple of seconds, your browser or desktop client will detect the appro
 | Problem | Fix |
 |---|---|
 | `503 Vault is not initialized` when enrolling | Run `scm list` (or `docker compose ... exec scm scm list`) on the server host first to create the master password. |
-| `403 Invalid or missing enrollment secret` | Confirm you copied the current token with `scm server devices token --show`. If the token was rotated, use the new one. |
+| `403 Invalid or missing enrollment secret` | Confirm you copied the current token with `scm server devices token --generate`. If the token was rotated, use the new one. |
 | Stuck on **Pending Approval** | Run `scm server devices list` and verify the status says `APPROVED`. Make sure you approved the exact ID/fingerprint shown on the client. |
 | `approve` says `Device not found` | Run `approve` on the same machine/user/config directory (or same Docker Compose project) as the running server so it reads the same `devices.json`. |
 | Desktop says `Device not approved or service unavailable` | Either the device is still `PENDING`, was `REVOKED`, or the client's `remote_client.json` points to an old registration. Check `devices list`, or re-register and approve again. |

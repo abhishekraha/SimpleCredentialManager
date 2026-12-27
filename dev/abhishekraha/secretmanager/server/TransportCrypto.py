@@ -455,3 +455,109 @@ class ServerKeyManager:
 
     def get_fingerprint(self) -> str:
         return self.load_or_create_keypair()["fingerprint"]
+
+
+# ==============================================================================
+# Ephemeral Per-Session Forward Secrecy Helpers (X25519 hybrid handshake)
+# ==============================================================================
+
+V2_EPHEMERAL_SALT = b"scm-transport-ephemeral-v2"
+
+
+def derive_hybrid_session_key(
+    static_private_key_b64: str,
+    peer_static_public_key_b64: str,
+    ephemeral_private_key_b64: str,
+    peer_ephemeral_public_key_b64: str,
+    direction: str,
+) -> bytes:
+    """
+    Combines a static-static X25519 shared secret with an ephemeral-ephemeral X25519
+    shared secret via HKDF-SHA256 to provide per-session forward secrecy (PFS).
+    Even if a long-term static private key is compromised later, past sessions remain
+    undecryptable once ephemeral keys are discarded from RAM.
+    """
+    if direction not in _V2_DIRECTION_INFO:
+        raise ValueError(f"direction must be 'c2s' or 's2c', got {direction!r}")
+
+    static_priv = X25519PrivateKey.from_private_bytes(
+        _b64decode_exact(static_private_key_b64, X25519_KEY_LENGTH, "static_private_key")
+    )
+    peer_static_pub = X25519PublicKey.from_public_bytes(
+        validate_x25519_public_key(peer_static_public_key_b64)
+    )
+    eph_priv = X25519PrivateKey.from_private_bytes(
+        _b64decode_exact(ephemeral_private_key_b64, X25519_KEY_LENGTH, "ephemeral_private_key")
+    )
+    peer_eph_pub = X25519PublicKey.from_public_bytes(
+        validate_x25519_public_key(peer_ephemeral_public_key_b64)
+    )
+
+    static_shared = static_priv.exchange(peer_static_pub)
+    eph_shared = eph_priv.exchange(peer_eph_pub)
+
+    hkdf = HKDF(
+        algorithm=hashes.SHA256(),
+        length=KEY_LENGTH,
+        salt=V2_EPHEMERAL_SALT,
+        info=_V2_DIRECTION_INFO[direction],
+    )
+    return hkdf.derive(static_shared + eph_shared)
+
+
+def encrypt_ephemeral_envelope(
+    data: Any,
+    static_private_key_b64: str,
+    peer_static_public_key_b64: str,
+    ephemeral_private_key_b64: str,
+    peer_ephemeral_public_key_b64: str,
+    aad: bytes,
+    direction: str,
+) -> Dict[str, Any]:
+    """Encrypts a JSON payload using the forward-secret hybrid X25519 session key."""
+    key = derive_hybrid_session_key(
+        static_private_key_b64,
+        peer_static_public_key_b64,
+        ephemeral_private_key_b64,
+        peer_ephemeral_public_key_b64,
+        direction,
+    )
+    aesgcm = AESGCM(key)
+    nonce = os.urandom(NONCE_LENGTH)
+    payload_bytes = json.dumps(data, separators=(",", ":")).encode("utf-8")
+    ciphertext = aesgcm.encrypt(nonce, payload_bytes, aad)
+    return {
+        "v": TRANSPORT_VERSION_V2,
+        "pfs": True,
+        "iv": _b64encode(nonce),
+        "ciphertext": _b64encode(ciphertext),
+    }
+
+
+def decrypt_ephemeral_envelope(
+    envelope: dict,
+    static_private_key_b64: str,
+    peer_static_public_key_b64: str,
+    ephemeral_private_key_b64: str,
+    peer_ephemeral_public_key_b64: str,
+    aad: bytes,
+    direction: str,
+) -> Any:
+    """Decrypts a forward-secret hybrid X25519 envelope with mandatory AAD verification."""
+    if not isinstance(envelope, dict) or envelope.get("v") != TRANSPORT_VERSION_V2:
+        raise ValueError("envelope must be a dict with v=2")
+    nonce = _b64decode_exact(envelope.get("iv", ""), NONCE_LENGTH, "iv")
+    try:
+        ciphertext = base64.b64decode(str(envelope.get("ciphertext", "")).encode("ascii"), validate=True)
+    except Exception as exc:
+        raise ValueError(f"Failed to base64 decode ciphertext: {exc}") from exc
+    key = derive_hybrid_session_key(
+        static_private_key_b64,
+        peer_static_public_key_b64,
+        ephemeral_private_key_b64,
+        peer_ephemeral_public_key_b64,
+        direction,
+    )
+    aesgcm = AESGCM(key)
+    plaintext = aesgcm.decrypt(nonce, ciphertext, aad)
+    return json.loads(plaintext.decode("utf-8"))

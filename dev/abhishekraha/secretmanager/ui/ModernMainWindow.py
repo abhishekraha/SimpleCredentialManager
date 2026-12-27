@@ -103,6 +103,32 @@ class ModernMainWindow(QMainWindow):
             self._prompt_unlock_inline()
         else:
             self.refresh_vault()
+        self._check_for_updates_async()
+
+    def _check_for_updates_async(self) -> None:
+        """Checks GitHub Releases in a daemon thread and notifies via status bar (offline-safe)."""
+        import threading
+        from dev.abhishekraha.secretmanager.core.ReleaseUpdateService import ReleaseUpdateService
+
+        def _worker():
+            try:
+                status = ReleaseUpdateService().check_for_updates()
+            except Exception:
+                return
+            if isinstance(status, dict) and status.get("update_available"):
+                latest = status.get("latest_version", "")
+                if latest:
+                    def _notify():
+                        try:
+                            current_msg = self.statusBar().currentMessage()
+                            suffix = f"  •  Update available: {latest}"
+                            if suffix not in current_msg:
+                                self.statusBar().showMessage(current_msg + suffix)
+                        except Exception:
+                            pass
+                    QTimer.singleShot(0, _notify)
+
+        threading.Thread(target=_worker, daemon=True).start()
 
     def set_provider(self, provider: VaultDataProvider) -> None:
         """Dynamically switches the active vault backend provider."""

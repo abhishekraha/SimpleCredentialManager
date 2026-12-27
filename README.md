@@ -126,7 +126,7 @@ Every browser or desktop client connecting to Server Mode must be **enrolled** a
 1. **Initialize the vault on the server host** (skip if already done):
    `python SimpleCredentialManagerCli.py list` (Docker: `docker compose -f container/docker-compose.yml exec scm scm list`).
 2. **Get the enrollment secret** from the server startup banner or run:
-   `scm server devices token --show` (Docker: `docker compose -f container/docker-compose.yml exec scm scm server devices token --show`).
+   `scm server devices token --generate` (Docker: `docker compose -f container/docker-compose.yml exec scm scm server devices token --generate`).
 3. **Register your client:**
    - **Web browser:** Open `http://<server-host>:8080/` (or `/enroll?secret=<token>`), enter the secret and a friendly device name, and leave the **Pending Approval** tab open.
    - **Desktop app:** Run `python SimpleCredentialManagerUi.py --remote https://<server-host>:8080` (or right-click the tray icon → **Switch Backend...**), paste the secret or full `/enroll?secret=...` URL, and enter a device name.
