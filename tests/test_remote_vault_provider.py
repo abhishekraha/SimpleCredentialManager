@@ -56,6 +56,7 @@ class TestRemoteHttpClient(unittest.TestCase):
         mock_resp.json.return_value = {
             "device_id": "dev-enrolled-1",
             "device_token": "token-9999",
+            "fingerprint": "fp-enrolled-1",
             "status": "PENDING",
         }
         mock_post.return_value = mock_resp
@@ -64,7 +65,13 @@ class TestRemoteHttpClient(unittest.TestCase):
         self.assertEqual(result["device_id"], "dev-enrolled-1")
         self.assertEqual(self.client.device_id, "dev-enrolled-1")
         self.assertEqual(self.client.device_token, "token-9999")
+        self.assertEqual(self.client.fingerprint, "fp-enrolled-1")
+        self.assertEqual(self.client.device_name, "My-Laptop")
         self.assertTrue(self.config_path.exists())
+
+        reloaded = RemoteHttpClient(config_path=self.config_path)
+        self.assertEqual(reloaded.fingerprint, "fp-enrolled-1")
+        self.assertEqual(reloaded.device_name, "My-Laptop")
 
         mock_post.assert_called_once()
         args, kwargs = mock_post.call_args
@@ -151,6 +158,33 @@ class TestRemoteHttpClient(unittest.TestCase):
 
         status = self.client.check_device_status()
         self.assertTrue(status["approved"])
+
+    @patch("httpx.Client.get")
+    def test_check_device_status_pending_and_unknown(self, mock_get):
+        self.client.device_token = "pending-token"
+        mock_resp = MagicMock()
+        mock_resp.is_success = True
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {
+            "approved": False,
+            "status": "PENDING",
+            "fingerprint": "fp-pending",
+            "device_id": "dev-pending",
+        }
+        mock_get.return_value = mock_resp
+
+        status = self.client.check_device_status()
+        self.assertFalse(status["approved"])
+        self.assertEqual(status["status"], "PENDING")
+        self.assertEqual(status["fingerprint"], "fp-pending")
+
+        not_found = MagicMock()
+        not_found.is_success = False
+        not_found.status_code = 404
+        not_found.json.return_value = {"detail": "Service unavailable"}
+        mock_get.return_value = not_found
+        unknown = self.client.check_device_status()
+        self.assertEqual(unknown, {"approved": False, "status": "UNKNOWN"})
 
 
 class TestRemoteVaultProvider(unittest.TestCase):
@@ -276,6 +310,34 @@ class TestRemoteVaultProvider(unittest.TestCase):
         self.assertIsNotNone(secret)
         self.assertEqual(secret.name, "aws")
         self.assertEqual(secret.category, "cloud")
+
+    @patch("dev.abhishekraha.secretmanager.providers.RemoteVaultProvider.RemoteHttpClient")
+    def test_enrollment_helpers_delegate_to_client(self, mock_client_cls):
+        mock_client = mock_client_cls.return_value
+        mock_client.is_enrolled.return_value = False
+        mock_client.fingerprint = "fp-123"
+        mock_client.device_id = "dev-123"
+        mock_client.enroll_device.return_value = {
+            "device_id": "dev-123",
+            "fingerprint": "fp-123",
+            "status": "PENDING",
+        }
+        mock_client.check_device_status.return_value = {
+            "approved": False,
+            "status": "PENDING",
+            "fingerprint": "fp-123",
+        }
+
+        provider = RemoteVaultProvider(server_url="http://127.0.0.1:8080")
+        self.assertFalse(provider.is_enrolled())
+        self.assertEqual(provider.get_device_fingerprint(), "fp-123")
+        self.assertEqual(provider.get_device_id(), "dev-123")
+        result = provider.enroll_device("secret-1", "Desktop")
+        self.assertEqual(result["fingerprint"], "fp-123")
+        mock_client.enroll_device.assert_called_once_with("secret-1", "Desktop")
+        status = provider.get_device_status()
+        self.assertEqual(status["status"], "PENDING")
+        mock_client.check_device_status.assert_called_once_with()
 
     @patch("dev.abhishekraha.secretmanager.providers.RemoteVaultProvider.RemoteHttpClient")
     def test_unsupported_master_password_operations(self, mock_client_cls):

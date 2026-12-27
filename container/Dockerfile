@@ -11,19 +11,16 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc \
-    libffi-dev \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
+COPY container/requirements-server.txt .
 
 RUN pip install --upgrade pip && \
-    pip install -r requirements.txt uvicorn
+    pip install -r requirements-server.txt
 
 COPY dev/ dev/
 COPY SimpleCredentialManagerCli.py .
-COPY SimpleCredentialManagerUi.py .
 
 # Create 'scm' executable script in /usr/local/bin
 RUN printf '#!/bin/sh\nexec python /app/SimpleCredentialManagerCli.py "$@"\n' > /usr/local/bin/scm && \

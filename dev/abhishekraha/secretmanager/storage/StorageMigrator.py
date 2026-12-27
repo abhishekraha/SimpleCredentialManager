@@ -1,7 +1,6 @@
 import json
 import logging
 import os
-import shutil
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple, Union
 
@@ -133,22 +132,24 @@ class StorageMigrator:
                 self._target_db_file.unlink(missing_ok=True)
             raise RuntimeError(f"Failed to migrate vault into SQLite: {exc}") from exc
 
-        # Safe rename of old files to .backup
+        # Keep the active metadata file: it stores the salt and password verifier used
+        # on subsequent startups. Do not create a duplicate metadata backup because it
+        # would retain a second copy of the verifier (and would become stale after a
+        # master-password change). Move the legacy secrets file out of the active path.
         meta_backup = self._legacy_meta_file.with_suffix(".metadata.backup")
         secret_backup = self._legacy_secret_file.with_suffix(".secret.backup")
 
         try:
-            if self._legacy_meta_file.exists():
-                os.replace(self._legacy_meta_file, meta_backup)
+            if meta_backup.exists():
+                meta_backup.unlink()
             if self._legacy_secret_file.exists():
                 os.replace(self._legacy_secret_file, secret_backup)
         except OSError as exc:
-            logger.warning("Could not rename legacy files to backup: %s", exc)
+            logger.warning("Could not move legacy backup files: %s", exc)
 
         return {
             "migrated": True,
             "count": len(secrets),
-            "meta_backup": str(meta_backup),
             "secret_backup": str(secret_backup),
             "target_db": str(self._target_db_file),
         }

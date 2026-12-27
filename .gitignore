@@ -3,6 +3,8 @@
 **/__pycache__/**
 
 /docs/superpowers/
+/docs/plans/
+/docs/specs/
 /dist/
 /build/
 *.spec

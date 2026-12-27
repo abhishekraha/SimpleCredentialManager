@@ -40,6 +40,28 @@ class RemoteVaultProvider(VaultDataProvider):
         """Returns True if an active session token is held in memory."""
         return self._session_token is not None
 
+    def is_enrolled(self) -> bool:
+        """Returns True if this client has a saved device enrollment token."""
+        if hasattr(self.client, "is_enrolled"):
+            return bool(self.client.is_enrolled())
+        return bool(getattr(self.client, "device_id", "") and getattr(self.client, "device_token", ""))
+
+    def get_device_fingerprint(self) -> str:
+        """Returns the saved device fingerprint, if known."""
+        return str(getattr(self.client, "fingerprint", "") or "")
+
+    def get_device_id(self) -> str:
+        """Returns the saved device ID, if known."""
+        return str(getattr(self.client, "device_id", "") or "")
+
+    def enroll_device(self, enrollment_token: str, device_name: str) -> dict:
+        """Registers this desktop client for out-of-band approval on the server host."""
+        return self.client.enroll_device(enrollment_token, device_name)
+
+    def get_device_status(self) -> dict:
+        """Queries the remote server for this device's enrollment/approval state."""
+        return self.client.check_device_status()
+
     def setup_master_password(self, master_password: str, confirmation_password: str) -> None:
         """Fresh vault setup must be performed directly on the host server."""
         raise NotImplementedError("Master password setup must be performed directly on the server host.")
@@ -48,10 +70,11 @@ class RemoteVaultProvider(VaultDataProvider):
         """Authenticates against the remote server and acquires an ephemeral session token."""
         try:
             resp = self.client.post_encrypted("/api/v1/auth/unlock", {"password": master_password})
-        except (ConnectionError, Exception) as exc:
+        except ConnectionError:
             self._session_token = None
-            if isinstance(exc, ConnectionError):
-                raise
+            raise
+        except Exception as exc:
+            self._session_token = None
             return False, f"Authentication request failed: {exc}"
 
         if isinstance(resp, dict) and (resp.get("unlocked") is True or "token" in resp or "session_token" in resp):

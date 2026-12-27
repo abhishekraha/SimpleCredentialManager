@@ -90,6 +90,17 @@ class TestDeviceRegistry(unittest.TestCase):
         self.assertEqual(len(matched), 1)
         self.assertEqual(matched[0]["status"], "REVOKED")
 
+    def test_get_device_by_token_returns_public_record(self):
+        res = self.registry.request_enrollment("My Desktop")
+        record = self.registry.get_device_by_token(res["device_token"])
+        self.assertIsInstance(record, dict)
+        self.assertEqual(record["device_id"], res["device_id"])
+        self.assertEqual(record["fingerprint"], res["fingerprint"])
+        self.assertEqual(record["status"], "PENDING")
+        self.assertNotIn("device_token", record)
+        self.assertIsNone(self.registry.get_device_by_token("unknown-token"))
+        self.assertIsNone(self.registry.get_device_by_token(""))
+
     def test_persistence_across_instances(self):
         res = self.registry.request_enrollment("Android Phone")
         self.registry.approve_device(res["device_id"])

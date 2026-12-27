@@ -2,229 +2,185 @@
 
 [![GitHub Pages](https://img.shields.io/badge/Live_Site-GitHub_Pages-10b981?style=for-the-badge&logo=github)](https://abhishekraha.github.io/SimpleCredentialManager/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-06b6d4?style=for-the-badge)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10+-38bdf8?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![Zero Cloud](https://img.shields.io/badge/Storage-100%25_Local_Zero_Cloud-34d399?style=for-the-badge)](https://abhishekraha.github.io/SimpleCredentialManager/)
+[![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-38bdf8?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Self-Hosted](https://img.shields.io/badge/Storage-Local_or_Self--Hosted-34d399?style=for-the-badge)](docs/README.md)
 
-> **Live Interactive Site & Documentation:** [https://abhishekraha.github.io/SimpleCredentialManager/](https://abhishekraha.github.io/SimpleCredentialManager/)  
-> **Author & Developer Contact:** [https://abhishekraha.github.io/AbhishekRaha](https://abhishekraha.github.io/AbhishekRaha)
+> **Live site & documentation:** [https://abhishekraha.github.io/SimpleCredentialManager/](https://abhishekraha.github.io/SimpleCredentialManager/)
+> **Author:** [Abhishek Raha](https://abhishekraha.github.io/AbhishekRaha)
 
----
+Simple Credential Manager is an open-source, local-first credential vault and RFC 6238 TOTP authenticator with desktop, CLI, and self-hosted web interfaces. Your vault stays on your machine unless you deliberately enable Server Mode; there is no vendor cloud account and no telemetry.
 
-Simple Credential Manager is a high-assurance, sovereign, local-first credential vault and RFC 6238 2FA authenticator designed for developers, privacy advocates, and security-minded power users. It eliminates cloud storage risks by keeping your encrypted credentials on your local machine using state-of-the-art cryptography.
+## What you get
 
-```
-       ┌────────────────────────────────────────────────────────┐
-       │   Simple Credential Manager — Multi-Interface (v3.1)  │
-       └────────────────────────────────────────────────────────┘
-                 │                       │                    │
-                 ▼                       ▼                    ▼
-       [ PySide6 Desktop UI ]  [ Rich / Typer CLI ]  [ Web Dashboard / Server ]
-       (Dark/Light, TOTP Arc)  (Interactive/Headless) (Device Whitelist & AES-GCM)
-                 │                       │                    │
-                 └───────────────────────┼────────────────────┘
-                                         ▼
-                           [ SecretManagerService Core ]
-                                         │
-                    ┌────────────────────┴────────────────────┐
-                    ▼                                         ▼
-         [ Envelope KEK / DEK ]                    [ SecureBuffer RAM ]
-          Argon2id (64MB / 3-iter)                  Explicit C-style memset
-                    │                                         │
-                    ▼                                         ▼
-         [ SQLite WAL Row-Level AEAD ]             [ Zero-Trace Clipboard ]
-          AES-256-GCM + Blind Index                 30s auto-erase + OS flags
-```
+- **Modern desktop app (PySide6):** three-pane vault manager, dark/light themes, live search, categories/tags/favorites, password health checks, HIBP k-anonymity audits, TOTP countdown widget, and click-to-copy.
+- **Multiple desktop surfaces:** full workstation window, floating command palette (`Ctrl+Shift+Space`), and system-tray popover. A remote backend can be selected from the tray or launched with `--remote`.
+- **Modern CLI (Typer + Rich):** list, retrieve, add, generate, TOTP, password health, plus server and device administration. A legacy interactive CLI remains available with `--legacy`.
+- **Self-hosted Server Mode:** FastAPI server, web dashboard, persistent SQLite vault, device enrollment and explicit host-side approval, device-bound transport encryption, and a Docker Compose deployment.
+- **Legacy interfaces:** the classic Tkinter UI (`--classic`/`--tkinter`) and legacy CLI (`--legacy` or `scm interactive`) still provide bulk CSV insert, CSV/encrypted backup export/import, and master-password change.
 
----
+## Security model at a glance
 
-## The 4 Security Pillars
+| Area | Runtime behavior |
+|---|---|
+| Master-password KDF | **Scrypt** with `N=16384` (2¹⁴), `r=8`, `p=1`, producing 64 bytes: the first 32 bytes are the password verifier and the last 32 bytes become the vault key. |
+| Vault encryption | Row fields are encrypted with **Fernet** (AES-128-CBC + HMAC-SHA256) using the derived vault key and a 16-byte random salt stored in `.metadata`. |
+| Storage | Encrypted SQLite database `~/.simpleCredentialManager/vault.scmdb` in WAL mode; deterministic HMAC-SHA256 blind indexes support exact-name lookups. Metadata and audit logs live under `~/.config/.simpleCredentialManager/`. |
+| Session hygiene | The vault loads decrypted records into memory while unlocked. Locking clears the derived key and in-memory records. The modern desktop window locks after 60 seconds of inactivity; Server Mode sessions expire after 60 seconds without a validated request and lock the vault when no sessions remain. |
+| Lockout | 3 failed master-password attempts start an exponential backoff from 30 seconds up to 900 seconds, persisted in metadata. |
+| Wipe | Destructive reset requires typing `WIPE`; it removes the SQLite DB (including WAL/SHM), metadata, legacy files, and `.backup` files. |
+| Clipboard | Copied secrets are scheduled for automatic clearing after 30 seconds if the clipboard still contains the same value. Windows, macOS, and Linux receive platform privacy hints where available. |
+| Server transport | Approved clients encrypt POST/PUT/PATCH payloads with **AES-256-GCM** under a key derived from the device token via HKDF-SHA256. Unapproved or unknown devices receive `404 {"detail":"Service unavailable"}` on protected endpoints. |
 
-1. **Argon2id & Two-Tier Envelope Encryption (KEK / DEK)**:
-   - Derives a 256-bit Key Encryption Key (KEK) using memory-hard Argon2id ($m=64\text{MB}, t=3$).
-   - The KEK unwraps an internal Data Encryption Key (DEK). Changing master passwords rotates only the DEK envelope in under a millisecond with zero re-encryption of stored secrets.
+> **Implementation note:** the codebase contains optional Argon2id and envelope-key helper functions, but they are not wired into the active authentication, vault-encryption, or master-password-change paths. The active flow is the v4 Scrypt split-material model described above. See [docs/security.md](docs/security.md) for the full model and limitations.
 
-2. **SecureBuffer Explicit Memory Zeroing**:
-   - Python strings are immutable and linger in garbage-collected memory. SCM utilizes mutable `bytearray` memory buffers cleared via explicit `memset` upon session locking.
-   - Sessions automatically lock after 60 seconds of inactivity.
+## Choose your mode
 
-3. **Zero-Trace OS Clipboard Protection**:
-   - Applies Windows `ExcludeClipboardContentFromMonitorProcessing` / `ClipboardViewerIgnore` and macOS `org.nspasteboard.ConcealedType` to shield copied passwords from cloud syncs, clipboard histories, and spyware.
-   - Cleans up secrets with a guaranteed 30-second background eraser.
+### 1. Local desktop and CLI
 
-4. **Row-Level SQLite WAL & HMAC Blind Indexing**:
-   - Stored in `~/.simpleCredentialManager/vault.scmdb` with Write-Ahead Logging (WAL) for atomic transactions.
-   - Each secret is encrypted with distinct 96-bit AES-GCM nonces.
-   - HMAC-SHA256 blind indexing allows instant $O(1)$ querying without exposing credential names in plaintext.
-
----
-
-## Deployment & Operational Modes
-
-Simple Credential Manager operates in two primary modes:
-- [🖥️ **Standalone Desktop Client Mode**](#-mode-1-standalone-desktop-client-mode) — Sovereign, local-machine operation with Desktop GUI and Rich CLI.
-- [🌐 **SCM Server Mode & Web Dashboard**](#-mode-2-scm-server-mode--web-dashboard) — Self-hosted background daemon with out-of-band device whitelisting, subtle 404 defense, WebCrypto AES-256-GCM transport encryption, and Docker support.
-
----
-
-### 🖥️ Mode 1: Standalone Desktop Client Mode
-Designed for personal workstations, air-gapped systems, and local development.
-- **Desktop UI (`PySide6`)**: Responsive 3-pane layout, dark/light theme, live TOTP countdown arc widget, and password health auditing.
-- **Modern CLI (`Typer` + `Rich`)**: Colored tables, live TOTP copy, password audit commands, and headless JSON output.
-- **Zero Network Footprint**: Plaintext secrets exist solely in process RAM protected by `SecureBuffer` (C-style memset on lock) with 60-second inactivity timeouts.
+Runs entirely on your workstation. Credentials stay in your local SQLite vault; network access is only used for the optional GitHub release check and optional HaveIBeenPwned breach audit.
 
 ```bash
-# Launch Modern Desktop UI
+# Modern desktop UI
 python SimpleCredentialManagerUi.py
 
-# Launch Modern Interactive CLI
-python SimpleCredentialManagerCli.py interactive
-```
-
----
-
-### 🌐 Mode 2: SCM Server Mode & Web Dashboard
-Designed for self-hosted home labs, VPS instances, or remote access behind Nginx reverse proxies (e.g., `/password/`).
-- **Web Dashboard**: Modern, zero-dependency single-page application with responsive UI, live TOTP countdown arcs, and quick copy.
-- **Out-of-Band Physical Device Whitelisting**: Client browsers register via a one-time secret enrollment URL (`/enroll?secret=...`). Registration generates a unique device fingerprint that **can only be approved locally on the server host machine** using the CLI:
-  ```bash
-  scm server devices approve <fingerprint_or_id>
-  ```
-- **Subtle Unauthorized Defense**: Any unapproved or unauthorized device receives an indistinguishable `HTTP 404 Not Found` with `{"detail": "Service unavailable"}` to defend against internet scanners.
-- **Device-Bound Transport Payload Encryption**: Client browsers automatically encrypt all request payloads (including master password and secret CRUD) via WebCrypto AES-256-GCM using an HKDF-SHA256 key derived from their approved device token.
-- **Docker Ready**: Deploy effortlessly with persistent volumes and unprivileged UID 10001:
-  ```bash
-  docker compose -f container/docker-compose.yml up -d --build
-  ```
-
----
-
-## User Interfaces
-
-### 1. Modern Desktop UI & Multi-Surface Presentation
-Built with PySide6:
-- **3 Presentation Modes**:
-  1. **Floating Command Palette** (`Ctrl+Shift+Space` / `Cmd+Shift+Space`): Spotlight/Raycast-style borderless search box centered on the active screen where your cursor is located. Sub-second fuzzy search, Enter to copy password with 30s auto-wipe, `Ctrl+T` to copy TOTP, `Ctrl+O` to open full detail view in the workstation window. Auto-dismisses on blur or Escape.
-  2. **Dedicated System Tray Popover**: 320px slim flyout anchored directly to the system tray padlock icon (opened via single left-click). Features live backend connection status indicator, quick search, favorite credentials with per-second live TOTP countdowns, and quick vault lock.
-  3. **Full 3-Pane Workstation Manager**: Collapsible sidebar (All, Favorites, Categories, Security Health), live searchable credential list, details panel, HaveIBeenPwned k-anonymity leak audits, and animated **TOTP Countdown Arc** widget showing real-time seconds remaining. Double-clicking tray icon opens this window.
-- **Authentication-on-Demand**:
-  - Opening any presentation surface (Command Palette, Tray Popover, or Full Workstation Window) while the vault is locked immediately prompts for the Master Password before displaying or decrypting any credentials.
-- **Local Desktop Vault vs Remote SCM Server Client**:
-  - Switch backends easily without restarting:
-    - **In GUI**: Right-click the system tray icon -> select **"Switch Backend..."** (or click in the Tray Popover), choose **Local Workstation Database** or **Remote Encrypted SCM Server**, and enter your server URL. Switching immediately locks the active vault, safely zeroes memory keys via `SecureBuffer`, and connects to the selected provider.
-    - **In CLI / Launchers**: Start the client with `--remote https://<server-host>:8080` to target a remote server directly.
-    - **No Silent Data Migration**: Each backend is completely sovereign; switching does not automatically sync or migrate records. Manual migration can be performed at any time via encrypted backup (`.scmbackup`) or CSV export/import.
-  ```bash
-  # Launch default 3-pane local workstation management window
-  python SimpleCredentialManagerUi.py
-
-  # Launch floating command palette directly (summonable anytime via Ctrl+Shift+Space)
-  python SimpleCredentialManagerUi.py --palette
-
-  # Launch minimized to system tray daemon (slim popover on single-click)
-  python SimpleCredentialManagerUi.py --tray
-
-  # Connect desktop client to a remote SCM server daemon over encrypted transport
-  python SimpleCredentialManagerUi.py --remote https://your-server-host:8080
-  ```
-- **Integrated TOTP Arc**: Live countdown animation and one-click TOTP token copying.
-- **Password Generator & Health Audit**: Live entropy scores, duplicate detection, and optional HaveIBeenPwned k-anonymity leak audits.
-- **Theme Switcher**: Button in the sidebar to toggle between Modern UI and Classic Tkinter UI.
-
-### 2. Modern Rich CLI
-Interactive and headless commands powered by Typer and Rich:
-```bash
-# List all credentials in a styled table
-python SimpleCredentialManagerCli.py list
-
-# Retrieve and copy a secret (with 30-second auto-erase)
-python SimpleCredentialManagerCli.py get github-token --clip
-
-# Generate real-time 2FA / TOTP code
-python SimpleCredentialManagerCli.py totp aws-root --clip
-
-# Audit vault password health
-python SimpleCredentialManagerCli.py health --breaches
-
-# Interactive full terminal menu
-python SimpleCredentialManagerCli.py interactive
-
-# SCM Server Mode commands
-scm server start --host 0.0.0.0 --port 8080
-scm server devices list
-scm server devices approve <fingerprint>
-scm server devices revoke <device_id>
-scm server devices token --show
-```
-
----
-
-## Persistent Lockout & Fresh Wipe Option
-
-- Failed master password attempts are tracked persistently across restarts.
-- Backoff escalates exponentially ($30\text{s} \to 60\text{s} \to 120\text{s} \to \dots \to 15\text{min}$) to thwart brute-force attempts.
-- **After 3 failed attempts**, users are presented with a **Reset Vault & Wipe** option. Requiring typing `"WIPE"` for confirmation, this securely deletes vault databases, metadata, and backups to allow starting fresh.
-
----
-
-## Quickstart
-
-### Prerequisites
-- Python 3.10+
-- `pip`
-
-### Installation
-```bash
-git clone https://github.com/abhishekraha/SimpleCredentialManager.git
-cd SimpleCredentialManager
-pip install -r requirements.txt
-```
-
-### Launch
-```bash
-# Launch Modern Desktop UI (PySide6)
-python SimpleCredentialManagerUi.py
-
-# Launch Interactive CLI
+# Modern CLI (interactive menu when no subcommand is given)
 python SimpleCredentialManagerCli.py
+scm list
+scm get github-token --clip
+scm totp aws-root --clip
+scm health --breaches
 
-# Launch SCM Server Mode
-scm server start --host 0.0.0.0 --port 8080
+# Other desktop surfaces
+python SimpleCredentialManagerUi.py --palette
+python SimpleCredentialManagerUi.py --tray
 
-# Or run with Docker Compose
-docker compose -f container/docker-compose.yml up -d --build
-```
-
-*Or use the dedicated platform launcher scripts located in `scripts/launchers/`:*
-- **Windows**: `scripts/launchers/SimpleCredentialManagerUi.bat` or `scripts/launchers/SimpleCredentialManagerCli.bat`
-- **Linux / macOS**: `scripts/launchers/SimpleCredentialManagerUi.sh` or `scripts/launchers/SimpleCredentialManagerCli.sh`
-
-*To explicitly run the legacy interface, launch with `--classic` or `--tkinter`:*
-```bash
+# Legacy interfaces
 python SimpleCredentialManagerUi.py --classic
 python SimpleCredentialManagerCli.py --legacy
 ```
 
----
+### 2. Remote desktop client → SCM Server
 
-## Standalone Binary Packaging
+Connect the desktop client to a server you run yourself:
 
-To compile standalone binaries without requiring Python on the target host:
-- **Windows**: `scripts/local-builder/build-windows.bat` or `scripts/local-builder/build-windows.ps1`
-- **Linux / macOS**: `scripts/local-builder/build-unix.sh`
+```bash
+python SimpleCredentialManagerUi.py --remote https://your-server:8080
+```
 
----
+On first connection the client asks for the enrollment secret from the server host, registers a device, displays the device fingerprint, and waits for approval. While the device is `PENDING`, the client polls `/api/v1/devices/status` and shows a pending screen. After the administrator approves the device locally on the server host, the client proceeds to master-password unlock.
+
+The web dashboard uses the same flow at its `/enroll` page (also reachable via `/enroll?secret=<token>`).
+
+### 3. Self-hosted server and web dashboard
+
+Run SCM Server Mode **directly on a machine (no Docker required)** or with Docker Compose.
+
+#### Run directly on a machine (no Docker)
+
+Using the launcher scripts (installs minimal server dependencies from `container/requirements-server.txt` and starts the server):
+
+```bash
+# macOS / Linux
+./scripts/launchers/SimpleCredentialManagerServer.sh
+
+# Windows
+scripts\launchers\SimpleCredentialManagerServer.bat
+```
+
+Or directly via Python / CLI:
+
+```bash
+# Install minimal server dependencies (no PySide6 needed on a headless server)
+python -m pip install -r container/requirements-server.txt
+
+# Start the server
+python SimpleCredentialManagerCli.py server start --host 127.0.0.1 --port 8080
+
+# Or with a reverse-proxy subpath (if `scm` is installed via `pip install -e .`):
+scm server start --host 127.0.0.1 --port 8080 --prefix /password
+```
+
+Both launcher scripts default to `127.0.0.1:8080` and honor `SCM_HOST`, `SCM_PORT`, and `SCM_PREFIX`. See the [Server Guide](docs/server-guide.md) for standalone binary and Linux `systemd` background-service examples.
+
+#### Run with Docker Compose
+
+```bash
+docker compose -f container/docker-compose.yml up -d --build
+```
+
+Docker notes:
+
+- The image runs as non-root UID `10001` and persists `/home/scm/.simpleCredentialManager` (`scm-vault-data`) and `/home/scm/.config/.simpleCredentialManager` (`scm-vault-config`).
+- The container entrypoint is `scm server start`; the default command passes `--host 0.0.0.0 --port 8080`. The `SCM_HOST`, `SCM_PORT`, and `SCM_PREFIX` environment variables are **not** consumed by the entrypoint. Override with Compose `command:` (the arguments after the entrypoint) or change the host port mapping.
+- The server vault must be initialized before enrollment works (otherwise `/enroll` and enrollment return `503`). Initialize/set up the vault inside the container:
+
+  ```bash
+  docker compose -f container/docker-compose.yml exec scm scm list
+  # or use the full legacy menu: docker compose -f container/docker-compose.yml exec scm scm interactive
+  ```
+
+## Device Registration (Server Mode)
+
+Every browser or desktop client connecting to Server Mode must be **enrolled** and **approved** on the server host before it can reach the master-password unlock screen.
+
+1. **Initialize the vault on the server host** (skip if already done):
+   `python SimpleCredentialManagerCli.py list` (Docker: `docker compose -f container/docker-compose.yml exec scm scm list`).
+2. **Get the enrollment secret** from the server startup banner or run:
+   `scm server devices token --show` (Docker: `docker compose -f container/docker-compose.yml exec scm scm server devices token --show`).
+3. **Register your client:**
+   - **Web browser:** Open `http://<server-host>:8080/` (or `/enroll?secret=<token>`), enter the secret and a friendly device name, and leave the **Pending Approval** tab open.
+   - **Desktop app:** Run `python SimpleCredentialManagerUi.py --remote https://<server-host>:8080` (or right-click the tray icon → **Switch Backend...**), paste the secret or full `/enroll?secret=...` URL, and enter a device name.
+4. **Verify the fingerprint and approve on the server host:**
+   ```bash
+   scm server devices list
+   scm server devices approve <fingerprint_or_id>
+   ```
+   *(Docker: prefix commands with `docker compose -f container/docker-compose.yml exec scm`.)*
+5. **Unlock:** The client detects approval within a few seconds and switches to the master-password prompt.
+
+Manage devices anytime with `scm server devices revoke <fingerprint_or_id>` and `scm server devices token --rotate`.
+
+See the dedicated **[Device Registration Guide](docs/device-registration.md)** for full step-by-step instructions, status meanings, Native vs. Docker command tables, and troubleshooting.
+
+The server logs pending enrollments and rejected device attempts (method, path, client IP, device status/fingerprint, and approval hint) as warnings. Raw device tokens and enrollment secrets are never logged.
+
+See the [Server Guide](docs/server-guide.md) for reverse-proxy setup, Docker operations, persistent volumes, backups, and device lifecycle details.
+
+## Quickstart from source
+
+Prerequisite: **Python 3.9+** and `pip`.
+
+```bash
+git clone https://github.com/abhishekraha/SimpleCredentialManager.git
+cd SimpleCredentialManager
+python -m pip install -r requirements.txt
+
+# Launch the modern desktop UI
+python SimpleCredentialManagerUi.py
+
+# Or launch the modern CLI
+python SimpleCredentialManagerCli.py list
+```
+
+First launch asks you to create a master password. On first successful authentication, the legacy flat-file vault is automatically migrated to `vault.scmdb`; the active `.metadata` file is kept (no duplicate `.metadata.backup` is created), and `.simpleCredentialManager.secret` is renamed to `.simpleCredentialManager.secret.backup`.
+
+Desktop launchers for Windows/Linux/macOS live in `scripts/launchers/`. Standalone binary builders live in `scripts/local-builder/`.
 
 ## Documentation
 
-- [**Live GitHub Pages Site**](https://abhishekraha.github.io/SimpleCredentialManager/)
-- [**Migration Guide (v2.0.8 to v3.0.0)**](docs/MIGRATION_V2_TO_V3.md)
-- [**Architecture & Cryptography Deep Dive**](docs/ARCHITECTURE_DEEP_DIVE.md)
-- [**Security & Threat Model**](docs/ARCHITECTURE_DEEP_DIVE.md#threat-model--mitigations)
-- [**Change Log**](CHANGELOG.md)
+Start at the **[Documentation Portal](docs/README.md)**:
 
----
+- [Getting Started](docs/getting-started.md) — install, first run, vault locations, and migration.
+- [User Guide](docs/user-guide.md) — desktop surfaces, CLI workflows, TOTP, health checks, backups, and wipe/lockout.
+- [Server Guide](docs/server-guide.md) — Server Mode (native & Docker), reverse proxies, logging, and backups.
+- [Device Registration Guide](docs/device-registration.md) — step-by-step browser & desktop enrollment, fingerprint verification, approval, and revocation.
+- [Security Model](docs/security.md) — active cryptography, memory/clipboard handling, server defenses, and known limitations.
+- [Troubleshooting](docs/troubleshooting.md) — common setup, enrollment, Docker, lockout, and migration fixes.
+- [CLI Reference](docs/reference/cli.md) — every modern command and option, plus desktop launch flags.
+- [Server API Reference](docs/reference/server-api.md) — routes, headers, status codes, encrypted payload format, and device status semantics.
+- [Architecture Deep Dive (Internal)](docs/ARCHITECTURE_DEEP_DIVE.md) and [Internal Docs Index](docs/internal/README.md) — maintainer-facing details and archived plans/specs.
+- [Changelog](CHANGELOG.md)
 
-## License & Attribution
+## License
 
-- Distributed under the [MIT License](LICENSE).
-- Created and maintained by [**Abhishek Raha**](https://abhishekraha.github.io/AbhishekRaha).
+MIT License — see [LICENSE](LICENSE). Created and maintained by [Abhishek Raha](https://abhishekraha.github.io/AbhishekRaha).

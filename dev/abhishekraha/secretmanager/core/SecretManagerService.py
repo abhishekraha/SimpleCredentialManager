@@ -45,6 +45,7 @@ class SecretManagerService:
     def initialize(self):
         self._ensure_app_dirs()
         self._clear_session()
+        self._restore_metadata_from_backup_if_needed()
         if not SECRET_MANAGER_META_DATA.exists():
             self._metadata_manager = None
             self._audit("service_initialized", configured=False)
@@ -62,6 +63,7 @@ class SecretManagerService:
         return True
 
     def is_initialized(self):
+        self._restore_metadata_from_backup_if_needed()
         return SECRET_MANAGER_META_DATA.exists()
 
     def is_unlocked(self):
@@ -206,6 +208,8 @@ class SecretManagerService:
             # Update password verifier for future authentications
             metadata.set_master_password(new_password)
             self._persist_metadata()
+            # A legacy metadata backup would still hold the old password verifier.
+            self._remove_stale_metadata_backup()
 
             # Re-derive key with new password and re-encrypt all secrets
             CodecUtils.clear_derived_key()
@@ -877,7 +881,53 @@ class SecretManagerService:
         self._secrets = {}
         CodecUtils.clear_derived_key()
 
+    def _remove_stale_metadata_backup(self):
+        """Removes a legacy metadata backup once active metadata is present.
+
+        The backup holds the same salt and password verifier as `.metadata`, so keeping
+        it only duplicates password-verification material and can preserve an old
+        verifier after a master-password change.
+        """
+        if not SECRET_MANAGER_META_DATA.exists():
+            return
+        backup_path = SECRET_MANAGER_META_DATA.with_suffix(".metadata.backup")
+        if not backup_path.exists():
+            return
+        try:
+            backup_path.unlink()
+        except OSError:
+            pass
+
+    def _restore_metadata_from_backup_if_needed(self):
+        """
+        Repairs older migration states that renamed .metadata to .metadata.backup.
+
+        Older releases renamed .metadata to .metadata.backup after SQLite migration,
+        leaving no active metadata file. Restore it when the SQLite vault already exists,
+        then remove the backup so only one copy of the verifier remains.
+        """
+        backup_path = SECRET_MANAGER_META_DATA.with_suffix(".metadata.backup")
+        if SECRET_MANAGER_META_DATA.exists():
+            self._remove_stale_metadata_backup()
+            return False
+        if not backup_path.exists() or not VAULT_DB_FILE.exists():
+            return False
+        try:
+            metadata = SerDeUtils.load(backup_path)
+            SerDeUtils.dump(metadata, SECRET_MANAGER_META_DATA)
+        except Exception:
+            return False
+        self._remove_stale_metadata_backup()
+        return True
+
     def _require_metadata(self):
+        if self._metadata_manager is None:
+            self._restore_metadata_from_backup_if_needed()
+            if SECRET_MANAGER_META_DATA.exists():
+                try:
+                    self._metadata_manager = SerDeUtils.load(SECRET_MANAGER_META_DATA)
+                except Exception:
+                    self._metadata_manager = None
         if self._metadata_manager is None:
             raise RuntimeError("Credential manager metadata has not been initialized.")
         return self._metadata_manager

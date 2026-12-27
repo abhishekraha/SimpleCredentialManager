@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 from typing import List, Optional
 
@@ -15,6 +16,9 @@ from dev.abhishekraha.secretmanager.model.Secret import Secret
 from dev.abhishekraha.secretmanager.server.DeviceRegistry import DeviceRegistry
 from dev.abhishekraha.secretmanager.server.SessionManager import ServerSessionManager
 from dev.abhishekraha.secretmanager.server.TransportCrypto import decrypt_payload
+
+
+logger = logging.getLogger(__name__)
 
 
 # Pydantic Request Models
@@ -134,6 +138,16 @@ def create_app(
             )
         client_ip = request.client.host if request.client else ""
         enrollment_result = reg.request_enrollment(payload.device_name, client_ip=client_ip)
+        logger.warning(
+            "Device enrollment pending approval: device_id=%s device_name=%r "
+            "fingerprint=%s client_ip=%s. Approve on the server host with "
+            "'scm server devices approve %s'.",
+            enrollment_result.get("device_id", ""),
+            payload.device_name,
+            enrollment_result.get("fingerprint", ""),
+            client_ip or "unknown",
+            enrollment_result.get("fingerprint") or enrollment_result.get("device_id", ""),
+        )
         return enrollment_result
 
     @api_router.get("/api/v1/devices/status")
@@ -141,8 +155,28 @@ def create_app(
         x_device_token: Optional[str] = Header(None, alias="X-Device-Token"),
     ):
         if not x_device_token:
-            return {"approved": False}
-        return {"approved": reg.is_device_approved(x_device_token)}
+            return JSONResponse(
+                status_code=status.HTTP_404_NOT_FOUND,
+                content={"detail": "Service unavailable"},
+            )
+        if reg.is_device_approved(x_device_token):
+            return {"approved": True}
+        try:
+            record = reg.get_device_by_token(x_device_token)
+        except Exception:
+            record = None
+        if isinstance(record, dict) and record.get("status") == "PENDING":
+            return {
+                "approved": False,
+                "status": "PENDING",
+                "device_id": record.get("device_id", ""),
+                "device_name": record.get("device_name", ""),
+                "fingerprint": record.get("fingerprint", ""),
+            }
+        return JSONResponse(
+            status_code=status.HTTP_404_NOT_FOUND,
+            content={"detail": "Service unavailable"},
+        )
 
     # Auth Endpoints
     @api_router.post("/api/v1/auth/unlock")
@@ -408,6 +442,7 @@ def create_app(
             "/favicon.ico",
             "/enroll",
             "/api/v1/devices/enroll",
+            "/api/v1/devices/status",
             "/docs",
             "/openapi.json",
             "/static/",
@@ -420,6 +455,7 @@ def create_app(
             "/favicon.ico",
             "/enroll",
             "/api/v1/devices/enroll",
+            "/api/v1/devices/status",
             "/docs",
             "/openapi.json",
         )
@@ -428,7 +464,50 @@ def create_app(
 
         if not is_exempt:
             device_token = request.headers.get("X-Device-Token")
-            if not device_token or not reg.is_device_approved(device_token):
+            if not device_token:
+                client_ip = request.client.host if request.client else "unknown"
+                logger.warning(
+                    "Device gatekeeper rejected %s %s from %s: missing X-Device-Token. "
+                    "Enroll the device using /enroll?secret=... and approve it on the server host.",
+                    request.method,
+                    path,
+                    client_ip,
+                )
+                return JSONResponse(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    content={"detail": "Service unavailable"},
+                )
+            if not reg.is_device_approved(device_token):
+                client_ip = request.client.host if request.client else "unknown"
+                try:
+                    record = reg.get_device_by_token(device_token)
+                except Exception:
+                    record = None
+                if isinstance(record, dict):
+                    device_status = str(record.get("status", "UNKNOWN")).upper()
+                    fingerprint = record.get("fingerprint", "")
+                    device_id = record.get("device_id", "")
+                    approve_hint = fingerprint or device_id
+                    logger.warning(
+                        "Device gatekeeper rejected %s %s from %s: device_id=%s "
+                        "status=%s fingerprint=%s. Approve on the server host with "
+                        "'scm server devices approve %s'.",
+                        request.method,
+                        path,
+                        client_ip,
+                        device_id,
+                        device_status,
+                        fingerprint,
+                        approve_hint,
+                    )
+                else:
+                    logger.warning(
+                        "Device gatekeeper rejected %s %s from %s: unrecognized, revoked, "
+                        "or unapproved X-Device-Token.",
+                        request.method,
+                        path,
+                        client_ip,
+                    )
                 return JSONResponse(
                     status_code=status.HTTP_404_NOT_FOUND,
                     content={"detail": "Service unavailable"},

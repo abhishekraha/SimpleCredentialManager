@@ -41,7 +41,7 @@ class StorageMigratorTests(unittest.TestCase):
         self.target_db.write_text("", encoding="utf-8")
         self.assertFalse(self.migrator.is_migration_needed())
 
-    def test_migrate_successfully_transfers_secrets_and_creates_backups(self):
+    def test_migrate_successfully_transfers_secrets_and_creates_secret_backup(self):
         master_password = "SuperSecretMasterPassword123!"
 
         # Create legacy metadata and secrets
@@ -70,12 +70,13 @@ class StorageMigratorTests(unittest.TestCase):
         self.assertEqual(2, result["count"])
         self.assertTrue(self.target_db.exists())
 
-        # Legacy files should have been renamed to .backup
+        # Metadata must remain active (it holds the verifier); no duplicate metadata
+        # backup is kept. The legacy secrets file is moved out of the active path.
         meta_backup = self.legacy_meta.with_suffix(".metadata.backup")
         secret_backup = self.legacy_secret.with_suffix(".secret.backup")
-        self.assertTrue(meta_backup.exists())
+        self.assertFalse(meta_backup.exists())
         self.assertTrue(secret_backup.exists())
-        self.assertFalse(self.legacy_meta.exists())
+        self.assertTrue(self.legacy_meta.exists())
         self.assertFalse(self.legacy_secret.exists())
 
         # Verify new SQLite database contents
@@ -103,6 +104,24 @@ class StorageMigratorTests(unittest.TestCase):
         self.assertEqual(2, len(listed))
         names = {item["name"] for item in listed}
         self.assertEqual({"WorkEmail", "PersonalGitHub"}, names)
+
+    def test_migrate_removes_stale_metadata_backup(self):
+        master_password = "SuperSecretMasterPassword123!"
+        meta = SecretManagerMetaDataManager()
+        meta.set_master_password(master_password)
+        SerDeUtils.dump(meta, self.legacy_meta)
+        CodecUtils.derive_key(master_password, meta.get_salt())
+        SerDeUtils.dump_secrets({}, self.legacy_secret)
+        CodecUtils.clear_derived_key()
+
+        meta_backup = self.legacy_meta.with_suffix(".metadata.backup")
+        meta_backup.write_bytes(self.legacy_meta.read_bytes())
+
+        result = self.migrator.migrate(master_password)
+
+        self.assertTrue(result["migrated"])
+        self.assertTrue(self.legacy_meta.exists())
+        self.assertFalse(meta_backup.exists())
 
     def test_migrate_fails_with_invalid_master_password(self):
         meta = SecretManagerMetaDataManager()

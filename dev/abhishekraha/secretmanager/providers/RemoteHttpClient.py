@@ -34,6 +34,8 @@ class RemoteHttpClient:
 
         self.device_id: str = ""
         self.device_token: str = ""
+        self.fingerprint: str = ""
+        self.device_name: str = ""
         self._load_config()
 
     def _load_config(self) -> None:
@@ -47,6 +49,8 @@ class RemoteHttpClient:
                         self.server_url = data["server_url"].rstrip("/")
                     self.device_id = data.get("device_id", "")
                     self.device_token = data.get("device_token", "")
+                    self.fingerprint = data.get("fingerprint", "")
+                    self.device_name = data.get("device_name", "")
         except (OSError, json.JSONDecodeError):
             pass
 
@@ -58,6 +62,8 @@ class RemoteHttpClient:
             "server_url": self.server_url,
             "device_id": self.device_id,
             "device_token": self.device_token,
+            "fingerprint": self.fingerprint,
+            "device_name": self.device_name,
         }
         with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(payload, f, indent=2)
@@ -111,13 +117,15 @@ class RemoteHttpClient:
         data = resp.json()
         self.device_id = data.get("device_id", "")
         self.device_token = data.get("device_token", "")
+        self.fingerprint = data.get("fingerprint", "")
+        self.device_name = device_name
         self.save_config()
         return data
 
     def check_device_status(self) -> dict:
         """Checks if the enrolled device has been approved by the host administrator."""
         if not self.device_token:
-            return {"approved": False}
+            return {"approved": False, "status": "UNENROLLED"}
         url = self._build_url("/api/v1/devices/status")
         headers = {"X-Device-Token": self.device_token}
         try:
@@ -127,8 +135,12 @@ class RemoteHttpClient:
             raise ConnectionError(f"Failed to connect to remote server: {exc}") from exc
 
         if resp.is_success:
-            return resp.json()
-        return {"approved": False}
+            try:
+                data = resp.json()
+            except Exception:
+                return {"approved": False, "status": "UNKNOWN"}
+            return data if isinstance(data, dict) else {"approved": False, "status": "UNKNOWN"}
+        return {"approved": False, "status": "UNKNOWN"}
 
     def _process_response(self, resp: httpx.Response, endpoint: str) -> Any:
         if resp.status_code == 404:
@@ -137,7 +149,9 @@ class RemoteHttpClient:
             except Exception:
                 detail = resp.text
             if detail == "Service unavailable":
-                raise PermissionError("Device not approved or service unavailable")
+                raise PermissionError(
+                    "Device not approved by the server. Enroll and approve this device on the server host."
+                )
             raise KeyError(detail)
 
         if not resp.is_success:
