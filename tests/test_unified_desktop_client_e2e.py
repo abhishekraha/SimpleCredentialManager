@@ -1,17 +1,23 @@
 import unittest
 from unittest.mock import MagicMock
-from PySide6.QtWidgets import QApplication
+
+try:
+    from PySide6.QtWidgets import QApplication
+    HAS_QT = True
+except ImportError:
+    HAS_QT = False
 
 from dev.abhishekraha.secretmanager.providers.LocalVaultProvider import LocalVaultProvider
 from dev.abhishekraha.secretmanager.providers.RemoteVaultProvider import RemoteVaultProvider
-from dev.abhishekraha.secretmanager.ui.SystemTrayManager import SystemTrayManager
-from dev.abhishekraha.secretmanager.ui.CommandPaletteDialog import CommandPaletteDialog
-from dev.abhishekraha.secretmanager.ui.ModernMainWindow import ModernMainWindow
 from dev.abhishekraha.secretmanager.model.Secret import Secret
 
-app = QApplication.instance() or QApplication([])
 
+@unittest.skipUnless(HAS_QT, "PySide6 / Qt GUI libraries unavailable")
 class TestUnifiedDesktopClientE2E(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
     def setUp(self):
         self.mock_local = MagicMock(spec=LocalVaultProvider)
         self.mock_local.is_unlocked.return_value = True
@@ -29,6 +35,9 @@ class TestUnifiedDesktopClientE2E(unittest.TestCase):
         self.mock_remote.get_secret_records.return_value = [remote_secret]
 
     def test_full_lifecycle_and_backend_switching(self):
+        from dev.abhishekraha.secretmanager.ui.SystemTrayManager import SystemTrayManager
+        from dev.abhishekraha.secretmanager.ui.CommandPaletteDialog import CommandPaletteDialog
+        from dev.abhishekraha.secretmanager.ui.ModernMainWindow import ModernMainWindow
         palette = CommandPaletteDialog(provider=self.mock_local)
         window = ModernMainWindow(provider=self.mock_local)
         tray = SystemTrayManager(provider=self.mock_local, palette_dialog=palette, main_window=window)

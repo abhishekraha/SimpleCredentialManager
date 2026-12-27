@@ -1,15 +1,23 @@
 import unittest
 from unittest.mock import MagicMock, patch
-from PySide6.QtCore import Qt, QRect, QPoint
-from PySide6.QtGui import QKeyEvent
-from PySide6.QtWidgets import QApplication
+
+try:
+    from PySide6.QtCore import Qt, QRect, QPoint
+    from PySide6.QtGui import QKeyEvent
+    from PySide6.QtWidgets import QApplication
+    HAS_QT = True
+except ImportError:
+    HAS_QT = False
 
 from dev.abhishekraha.secretmanager.model.Secret import Secret
 
-app = QApplication.instance() or QApplication([])
 
-
+@unittest.skipUnless(HAS_QT, "PySide6 / Qt GUI libraries unavailable")
 class TestCommandPaletteDialog(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
     def setUp(self):
         from dev.abhishekraha.secretmanager.ui.CommandPaletteDialog import CommandPaletteDialog
         self.mock_provider = MagicMock()

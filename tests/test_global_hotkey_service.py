@@ -1,16 +1,25 @@
 import unittest
 from unittest.mock import patch, MagicMock
-from PySide6.QtCore import QRect
-from PySide6.QtWidgets import QApplication
+
+try:
+    from PySide6.QtCore import QRect
+    from PySide6.QtWidgets import QApplication
+    HAS_QT = True
+except ImportError:
+    HAS_QT = False
+
 from dev.abhishekraha.secretmanager.utils.GlobalHotkeyService import (
     GlobalHotkeyService,
     get_active_screen_geometry,
 )
 
-app = QApplication.instance() or QApplication([])
 
-
+@unittest.skipUnless(HAS_QT, "PySide6 / Qt GUI libraries unavailable")
 class TestGlobalHotkeyService(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
     def test_hotkey_service_initialization(self):
         service = GlobalHotkeyService(hotkey="<ctrl>+<shift>+<space>")
         self.assertFalse(service.is_active())

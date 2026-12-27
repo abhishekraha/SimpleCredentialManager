@@ -1,14 +1,21 @@
 import unittest
 from unittest.mock import MagicMock, patch
-from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QWidget
 
-from dev.abhishekraha.secretmanager.ui.SystemTrayManager import SystemTrayManager
+try:
+    from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QWidget
+    HAS_QT = True
+except ImportError:
+    HAS_QT = False
 
-app = QApplication.instance() or QApplication([])
 
-
+@unittest.skipUnless(HAS_QT, "PySide6 / Qt GUI libraries unavailable")
 class TestSystemTrayManager(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
     def setUp(self):
+        from dev.abhishekraha.secretmanager.ui.SystemTrayManager import SystemTrayManager
         self.mock_provider = MagicMock()
         self.mock_palette = MagicMock()
         self.mock_main_window = MagicMock()
@@ -50,6 +57,7 @@ class TestSystemTrayManager(unittest.TestCase):
         self.mock_main_window.set_provider.assert_called_once_with(new_provider)
 
     def test_switch_backend_when_main_window_lacks_set_provider(self):
+        from dev.abhishekraha.secretmanager.ui.SystemTrayManager import SystemTrayManager
         window_without_set_provider = QWidget()
         tray = SystemTrayManager(
             provider=self.mock_provider,

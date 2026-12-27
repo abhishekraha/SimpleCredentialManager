@@ -1,14 +1,22 @@
 import unittest
 from unittest.mock import MagicMock, patch
-from PySide6.QtWidgets import QApplication
+
+try:
+    from PySide6.QtWidgets import QApplication
+    HAS_QT = True
+except ImportError:
+    HAS_QT = False
 
 from dev.abhishekraha.secretmanager.providers.LocalVaultProvider import LocalVaultProvider
 from dev.abhishekraha.secretmanager.providers.RemoteVaultProvider import RemoteVaultProvider
 
-app = QApplication.instance() or QApplication([])
 
-
+@unittest.skipUnless(HAS_QT, "PySide6 / Qt GUI libraries unavailable")
 class TestModernUiProviderWiring(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
     def test_window_accepts_provider_argument(self):
         from dev.abhishekraha.secretmanager.ui.ModernMainWindow import ModernMainWindow
         mock_provider = MagicMock(spec=LocalVaultProvider)
