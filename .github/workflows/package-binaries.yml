@@ -8,6 +8,12 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_call:
+    inputs:
+      tag_name:
+        description: 'Release tag to attach binaries to (e.g. v3.2.0)'
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       tag_name:
@@ -46,7 +52,7 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"tag_name={resolved_tag}\n")
         env:
-          INPUT_TAG: ${{ github.event.inputs.tag_name }}
+          INPUT_TAG: ${{ inputs.tag_name || github.event.inputs.tag_name }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
 
   build-executables:

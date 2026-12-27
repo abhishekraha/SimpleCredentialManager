@@ -196,6 +196,8 @@ class TestTransportCryptoV2(unittest.TestCase):
             device_id = edata["device_id"]
             self.assertNotIn("device_token", edata)
             self.assertEqual(edata["server_fingerprint"], key_mgr.get_fingerprint())
+            # Single-use enrollment secret must have auto-rotated after enrollment.
+            self.assertNotEqual(reg.get_or_create_enrollment_token(rotate_if_expired=False), secret)
             # devices.json must contain no private key or token.
             raw_devices = (tmp_path / "devices.json").read_text(encoding="utf-8")
             self.assertNotIn("device_token", raw_devices)

@@ -32,6 +32,8 @@ from dev.abhishekraha.secretmanager.server.TransportCrypto import (
 
 
 logger = logging.getLogger(__name__)
+# Uvicorn configures "uvicorn.error" at INFO level so activity events appear in console/Docker logs.
+activity_logger = logging.getLogger("uvicorn.error")
 
 
 # Pydantic Request Models
@@ -131,11 +133,25 @@ def create_app(
             )
         return token
 
-    # Helper dependency to resolve device id from X-Device-Token
+    # Helper dependency to resolve a safe, non-secret device_id for sessions and logs.
+    # Never returns raw X-Device-Token.
     def get_current_device_id(
+        x_device_id: Optional[str] = Header(None, alias="X-Device-Id"),
         x_device_token: Optional[str] = Header(None, alias="X-Device-Token"),
     ) -> str:
-        return x_device_token or "unknown"
+        if x_device_id:
+            return x_device_id
+        if x_device_token:
+            try:
+                record = reg.get_device_by_token(x_device_token)
+                if isinstance(record, dict) and record.get("device_id"):
+                    return str(record["device_id"])
+            except Exception:
+                pass
+        return "unknown"
+
+    def _client_ip(request: Request) -> str:
+        return request.client.host if request.client else "unknown"
 
     # Enrollment Endpoints
     @api_router.get("/api/v1/devices/server-key")
@@ -159,13 +175,49 @@ def create_app(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Vault is not initialized. Please set up the master password on the server first.",
             )
-        expected_secret = reg.get_or_create_enrollment_token()
-        if not secret or secret != expected_secret:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Invalid or missing enrollment secret",
-            )
-        client_ip = request.client.host if request.client else ""
+        client_ip = request.client.host if request.client else "unknown"
+        # Prefer multi-user single-use token pool when available on real DeviceRegistry;
+        # fall back to legacy single-token check for mock registries in older unit tests.
+        import secrets as _secrets
+        ref_code = f"ENR-{_secrets.token_hex(3).upper()}"
+        generic_detail = (
+            f"Invalid enrollment secret. Share reference code {ref_code} with your "
+            "administrator to get the exact root cause."
+        )
+        if hasattr(reg, "consume_enrollment_token"):
+            ok, internal_reason = reg.consume_enrollment_token(secret)
+            if ok is False:
+                # Log exact root cause keyed by ref_code on host, while returning only the
+                # opaque reference code to external callers to prevent token enumeration.
+                activity_logger.warning(
+                    "Enrollment rejected [%s]: reason=%s client_ip=%s device_name=%r",
+                    ref_code, internal_reason, client_ip, payload.device_name,
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=generic_detail,
+                )
+        else:
+            expected_secret = reg.get_or_create_enrollment_token(rotate_if_expired=False)
+            if not secret or secret != expected_secret:
+                activity_logger.warning(
+                    "Enrollment rejected [%s]: reason=UNKNOWN client_ip=%s device_name=%r",
+                    ref_code, client_ip, payload.device_name,
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=generic_detail,
+                )
+            if reg.is_enrollment_token_expired():
+                reg.rotate_enrollment_token()
+                activity_logger.warning(
+                    "Enrollment rejected [%s]: reason=EXPIRED client_ip=%s device_name=%r",
+                    ref_code, client_ip, payload.device_name,
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=generic_detail,
+                )
         if payload.client_public_key is not None:
             try:
                 enrollment_result = reg.request_enrollment(
@@ -286,9 +338,11 @@ def create_app(
     @api_router.post("/api/v1/auth/unlock")
     def auth_unlock(
         payload: AuthUnlockRequest,
+        request: Request,
         response: Response,
         device_id: str = Depends(get_current_device_id),
     ):
+        client_ip = _client_ip(request)
         success, message = svc.authenticate(payload.password)
         if not success:
             lockout_info = svc.get_lockout_status()
@@ -298,6 +352,10 @@ def create_app(
                 user_detail = message
             elif "cannot be empty" in message:
                 user_detail = message
+            activity_logger.warning(
+                "Vault unlock FAILED: device_id=%s client_ip=%s reason=%r",
+                device_id, client_ip, user_detail,
+            )
             return JSONResponse(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 content={
@@ -308,6 +366,10 @@ def create_app(
             )
 
         token = sess_mgr.create_session(device_id)
+        activity_logger.info(
+            "Vault unlocked: device_id=%s client_ip=%s",
+            device_id, client_ip,
+        )
         response.set_cookie(
             key="scm_session",
             value=token,
@@ -328,6 +390,7 @@ def create_app(
         request: Request,
         response: Response,
         x_session_token: Optional[str] = Header(None, alias="X-Session-Token"),
+        device_id: str = Depends(get_current_device_id),
     ):
         token = request.cookies.get("scm_session") or x_session_token
         if not token:
@@ -338,6 +401,10 @@ def create_app(
         if token:
             sess_mgr.terminate_session(token)
         svc.lock_vault()
+        activity_logger.info(
+            "Vault locked: device_id=%s client_ip=%s",
+            device_id, _client_ip(request),
+        )
 
         response.delete_cookie(key="scm_session", path="/")
         return {"unlocked": False}
@@ -345,16 +412,24 @@ def create_app(
     # Secret CRUD Endpoints
     @api_router.get("/api/v1/secrets")
     def list_secrets(
+        request: Request,
         filter: Optional[str] = Query(None, alias="filter"),
         _session: str = Depends(require_session),
+        device_id: str = Depends(get_current_device_id),
     ):
         records = svc.get_secret_records(filter or "")
+        activity_logger.info(
+            "Secrets listed: device_id=%s client_ip=%s count=%d filter_applied=%s",
+            device_id, _client_ip(request), len(records), bool(filter),
+        )
         return [r.to_dict() for r in records]
 
     @api_router.get("/api/v1/secrets/{name}")
     def get_secret(
         name: str,
+        request: Request,
         _session: str = Depends(require_session),
+        device_id: str = Depends(get_current_device_id),
     ):
         secret = svc.get_secret(name)
         if not secret:
@@ -362,12 +437,18 @@ def create_app(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Secret '{name}' not found",
             )
+        activity_logger.info(
+            "Secret accessed: device_id=%s client_ip=%s name=%r",
+            device_id, _client_ip(request), name,
+        )
         return secret.to_dict()
 
     @api_router.post("/api/v1/secrets", status_code=status.HTTP_201_CREATED)
     def create_secret(
         payload: SecretCreateRequest,
+        request: Request,
         _session: str = Depends(require_session),
+        device_id: str = Depends(get_current_device_id),
     ):
         try:
             svc.add_secret(
@@ -386,13 +467,19 @@ def create_app(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=str(exc),
             )
+        activity_logger.info(
+            "Secret created: device_id=%s client_ip=%s name=%r category=%r",
+            device_id, _client_ip(request), payload.name, payload.category,
+        )
         return {"status": "created", "name": payload.name}
 
     @api_router.put("/api/v1/secrets/{name}")
     def update_secret(
         name: str,
         payload: SecretUpdateRequest,
+        request: Request,
         _session: str = Depends(require_session),
+        device_id: str = Depends(get_current_device_id),
     ):
         try:
             kwargs = {}
@@ -426,12 +513,18 @@ def create_app(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=str(exc),
             )
+        activity_logger.info(
+            "Secret updated: device_id=%s client_ip=%s name=%r",
+            device_id, _client_ip(request), payload.name or name,
+        )
         return {"status": "updated", "name": payload.name or name}
 
     @api_router.delete("/api/v1/secrets/{name}")
     def delete_secret(
         name: str,
+        request: Request,
         _session: str = Depends(require_session),
+        device_id: str = Depends(get_current_device_id),
     ):
         try:
             svc.delete_secret(name)
@@ -440,6 +533,10 @@ def create_app(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Secret '{name}' not found",
             )
+        activity_logger.info(
+            "Secret deleted: device_id=%s client_ip=%s name=%r",
+            device_id, _client_ip(request), name,
+        )
         return {"status": "deleted", "name": name}
 
     # TOTP Calculation Endpoint

@@ -143,12 +143,13 @@ class TestCliServerCommands(unittest.TestCase):
         mock_revoke.assert_called_once_with("nonexistent")
         self.assertIn("not found", result.output.lower())
 
-    @patch("dev.abhishekraha.secretmanager.server.DeviceRegistry.DeviceRegistry.get_or_create_enrollment_token")
-    def test_server_devices_token_show_default(self, mock_get_token):
-        mock_get_token.return_value = "current-enrollment-token"
-        result = self.runner.invoke(app, ["server", "devices", "token"])
+    @patch("dev.abhishekraha.secretmanager.server.DeviceRegistry.DeviceRegistry.count_active_enrollment_tokens", return_value=1)
+    @patch("dev.abhishekraha.secretmanager.server.DeviceRegistry.DeviceRegistry.issue_enrollment_token")
+    def test_server_devices_token_generate(self, mock_issue_token, mock_count):
+        mock_issue_token.return_value = "current-enrollment-token"
+        result = self.runner.invoke(app, ["server", "devices", "token", "--generate"])
         self.assertEqual(result.exit_code, 0)
-        mock_get_token.assert_called_once()
+        mock_issue_token.assert_called_once()
         self.assertIn("current-enrollment-token", result.output)
 
     @patch("dev.abhishekraha.secretmanager.server.DeviceRegistry.DeviceRegistry.rotate_enrollment_token")

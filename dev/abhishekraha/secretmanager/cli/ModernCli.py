@@ -594,22 +594,26 @@ def devices_revoke(
         raise typer.Exit(code=1)
 
 
-@devices_app.command("token", help="Show or rotate the secret enrollment token.")
+@devices_app.command("token", help="Generate a new single-use enrollment token (or rotate legacy token).")
 def devices_token(
-    show: bool = typer.Option(False, "--show", help="Display the current enrollment token."),
-    rotate: bool = typer.Option(False, "--rotate", help="Rotate and generate a new enrollment token."),
+    generate: bool = typer.Option(False, "--generate", help="Generate a new unique single-use enrollment token (2h TTL)."),
+    rotate: bool = typer.Option(False, "--rotate", help="Rotate the legacy fallback enrollment token."),
 ):
-    """Displays or rotates the secret enrollment token."""
+    """Generates a new unique single-use enrollment token (default) or rotates the legacy token."""
     registry = DeviceRegistry()
     if rotate:
         new_token = registry.rotate_enrollment_token()
         console.print(f"[bold green]New enrollment token generated:[/bold green] [bold cyan]{new_token}[/bold cyan]")
         console.print(f"Enrollment URL: [yellow]/enroll?secret={new_token}[/yellow]")
+        console.print("[dim]Single-use; expires in 2h 0m if unused.[/dim]")
     else:
-        # Default action is --show
-        current_token = registry.get_or_create_enrollment_token()
-        console.print(f"[bold green]Current enrollment token:[/bold green] [bold cyan]{current_token}[/bold cyan]")
+        # Default / --generate issues a fresh unique single-use token (2h TTL) so multiple users
+        # can enroll concurrently without invalidating each other's tokens.
+        current_token = registry.issue_enrollment_token()
+        active_count = registry.count_active_enrollment_tokens()
+        console.print(f"[bold green]New unique enrollment token:[/bold green] [bold cyan]{current_token}[/bold cyan]")
         console.print(f"Enrollment URL: [yellow]/enroll?secret={current_token}[/yellow]")
+        console.print(f"[dim]Single-use; expires in 2h 0m if unused. Active pending tokens: {active_count}[/dim]")
 
 
 def main():

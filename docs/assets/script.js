@@ -440,4 +440,44 @@ document.addEventListener('DOMContentLoaded', () => {
       navigateTechModal('prev');
     }
   });
+
+  // Scroll-spy: glow active navbar link as user scrolls through sections
+  const navLinks = Array.from(document.querySelectorAll('.nav-links a[href^="#"], .mobile-menu a[href^="#"]'));
+  const sectionIds = Array.from(
+    new Set(
+      navLinks
+        .map(link => link.getAttribute('href').slice(1))
+        .filter(id => id && document.getElementById(id))
+    )
+  );
+  const trackedSections = sectionIds.map(id => document.getElementById(id));
+
+  function updateActiveNavLink() {
+    const scrollPos = window.scrollY + 140;
+    let activeId = '';
+
+    for (const section of trackedSections) {
+      if (section.offsetTop <= scrollPos) {
+        activeId = section.id;
+      }
+    }
+
+    // Highlight last section when scrolled to bottom of page
+    if (
+      trackedSections.length > 0 &&
+      window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40
+    ) {
+      activeId = trackedSections[trackedSections.length - 1].id;
+    }
+
+    navLinks.forEach(link => {
+      const target = link.getAttribute('href').slice(1);
+      link.classList.toggle('active', Boolean(activeId && target === activeId));
+    });
+  }
+
+  if (trackedSections.length > 0) {
+    window.addEventListener('scroll', updateActiveNavLink, { passive: true });
+    updateActiveNavLink();
+  }
 });

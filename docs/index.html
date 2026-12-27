@@ -26,8 +26,8 @@
 
       <ul class="nav-links">
         <li><a href="#modes">Quickstart &amp; Modes</a></li>
-        <li><a href="#features">Capabilities</a></li>
         <li><a href="#docs">Documentation</a></li>
+        <li><a href="#features">Capabilities</a></li>
         <li><a href="#device-registration">Device Registration</a></li>
         <li><a href="#architecture">Architecture</a></li>
         <li><a href="#security">Security</a></li>
@@ -48,8 +48,8 @@
 
     <div id="mobileMenu" class="mobile-menu">
       <a href="#modes" onclick="toggleMobileMenu()">Quickstart &amp; Modes</a>
-      <a href="#features" onclick="toggleMobileMenu()">Capabilities</a>
       <a href="#docs" onclick="toggleMobileMenu()">Documentation</a>
+      <a href="#features" onclick="toggleMobileMenu()">Capabilities</a>
       <a href="#device-registration" onclick="toggleMobileMenu()">Device Registration</a>
       <a href="#architecture" onclick="toggleMobileMenu()">Architecture</a>
       <a href="#security" onclick="toggleMobileMenu()">Security</a>
@@ -255,10 +255,10 @@ Stale (&gt;365d):    0
         </p>
       </div>
 
+      <p style="color: var(--text-muted); font-size: 0.9rem; max-width: 900px; margin: 0 auto 0.85rem;">
+        <strong>Step 1 &mdash; One-time setup</strong> (skip if using Docker Compose or a standalone binary; headless servers can install <code>container/requirements-server.txt</code> instead of <code>requirements.txt</code>):
+      </p>
       <div class="quickstart-box" style="margin-bottom: 2.5rem;">
-        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 0.75rem;">
-          <strong>Step 1 &mdash; One-time setup</strong> (skip if using Docker Compose or a standalone binary; headless servers can install <code>container/requirements-server.txt</code> instead of <code>requirements.txt</code>):
-        </p>
         <div class="os-tabs">
           <button type="button" class="os-tab active" data-os="os-windows" onclick="switchOsTab('os-windows')">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/></svg>
@@ -294,6 +294,14 @@ Stale (&gt;365d):    0
             <button class="copy-btn" onclick="copyCode(this, 'sudo apt install python3-tk xclip\ngit clone https://github.com/abhishekraha/SimpleCredentialManager.git\ncd SimpleCredentialManager\npython3 -m venv .venv && source .venv/bin/activate\npython3 -m pip install -r requirements.txt')">Copy</button>
           </div>
         </div>
+      </div>
+
+      <p style="color: var(--text-muted); font-size: 0.9rem; max-width: 900px; margin: 0 auto 0.6rem;">
+        <strong>Prefer an AI agent to do the setup?</strong> Paste this into your coding agent (<a href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/AGENT_SETUP.md" target="_blank" rel="noopener" style="color: var(--cyan-400); text-decoration: underline;">view AGENT_SETUP.md</a>):
+      </p>
+      <div class="code-snippet" style="max-width: 900px; margin: 0 auto 2.25rem;">
+        <code>Follow https://raw.githubusercontent.com/abhishekraha/SimpleCredentialManager/master/AGENT_SETUP.md to set up SCM for me.</code>
+        <button class="copy-btn" onclick="copyCode(this, 'Follow https://raw.githubusercontent.com/abhishekraha/SimpleCredentialManager/master/AGENT_SETUP.md to set up SCM for me.')">Copy</button>
       </div>
 
       <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;">
@@ -343,12 +351,16 @@ Stale (&gt;365d):    0
             <p>
               Mode 1 stores credentials in an encrypted SQLite database under your home directory. Vault operations make no network calls; the only optional network features are GitHub release checks and the opt-in HaveIBeenPwned audit.
             </p>
-            <ul class="feature-list" style="margin: 1.5rem 0;">
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Modern PySide6 desktop UI:</strong> three-pane vault window, command palette, tray popover, dark/light session toggle, categories, tags, favorites, and TOTP countdown.</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Modern CLI + legacy admin tools:</strong> list, get, add, TOTP, and password health in the modern CLI; CSV/encrypted-backup import/export, bulk insert, and master-password change in the legacy UI/CLI.</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>30-second clipboard auto-clear:</strong> clears only if the clipboard still holds the copied value, with platform privacy hints where supported.</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Inactivity lock:</strong> the modern desktop window locks after 60 seconds of inactivity and clears the derived vault key from memory.</li>
-            </ul>
+            <div class="comparison-table-wrapper" style="margin: 1.25rem 0;">
+              <table class="comparison-table">
+                <tbody>
+                  <tr><td><strong>Desktop UI</strong></td><td>PySide6 vault, command palette, tray popover, TOTP</td></tr>
+                  <tr><td><strong>CLI &amp; Admin</strong></td><td>Modern CLI (list/get/add/TOTP/health) + legacy CSV/backup/reset</td></tr>
+                  <tr><td><strong>Clipboard</strong></td><td>30s auto-clear with OS privacy hints where supported</td></tr>
+                  <tr><td><strong>Auto-lock</strong></td><td>Locks after 60s idle and clears key from memory</td></tr>
+                </tbody>
+              </table>
+            </div>
             <div class="code-snippet">
               <code># Launch Modern Desktop UI<br>python SimpleCredentialManagerUi.py<br><br># Launch Modern CLI (no subcommand opens the legacy menu)<br>python SimpleCredentialManagerCli.py list</code>
               <button class="copy-btn" onclick="copyCode(this, 'python SimpleCredentialManagerUi.py')">Copy</button>
@@ -389,12 +401,16 @@ Stale (&gt;365d):    0
             <p>
               Mode 2 runs a FastAPI service with a web dashboard and REST API. It is designed for a home server, VM, or container behind TLS and optionally a reverse-proxy subpath such as <code>/password/</code>. The remote desktop client can connect to the same server.
             </p>
-            <ul class="feature-list" style="margin: 1.5rem 0;">
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Out-of-band device approval:</strong> devices enroll with the server enrollment secret, display a fingerprint, and wait until the host runs <code>scm server devices approve &lt;fingerprint_or_id&gt;</code>.</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Nondescript device gatekeeper:</strong> missing, pending, unknown, or revoked device tokens receive <code>HTTP 404 {"detail": "Service unavailable"}</code> on protected endpoints.</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Device-bound request payload encryption:</strong> clients encrypt POST/PUT/PATCH JSON bodies with AES-256-GCM using an HKDF-SHA256 key from the device token. Responses are plain JSON, so use HTTPS/TLS in production.</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Native or Docker deployment:</strong> run directly on any machine with launcher scripts or <code>scm server start</code>, or use Docker Compose (non-root UID 10001, healthcheck on <code>/healthz</code>, persistent volumes).</li>
-            </ul>
+            <div class="comparison-table-wrapper" style="margin: 1.25rem 0;">
+              <table class="comparison-table">
+                <tbody>
+                  <tr><td><strong>Device approval</strong></td><td>Host must approve every client before unlock</td></tr>
+                  <tr><td><strong>Gatekeeper</strong></td><td>Unknown or revoked devices get a generic <code>404</code></td></tr>
+                  <tr><td><strong>Encryption</strong></td><td>X25519 AES-256-GCM on desktop/CLI; browser uses v1 + TLS</td></tr>
+                  <tr><td><strong>Deployment</strong></td><td>Native launcher scripts, CLI, or Docker Compose</td></tr>
+                </tbody>
+              </table>
+            </div>
             <div class="os-tabs" style="margin-bottom: 0.75rem;">
               <button type="button" class="os-tab server-run-tab active" data-server-run="server-run-native" onclick="switchServerRunTab('server-run-native')">
                 Native (No Docker)
@@ -434,16 +450,16 @@ Stale (&gt;365d):    0
                 <span class="terminal-title">Server Device Lifecycle</span>
               </div>
               <div class="cmd-output" style="font-size: 0.85rem; padding: 1.25rem;">
-                <span class="txt-cyan txt-bold">1. Device enrollment:</span><br>
+                <span class="txt-cyan txt-bold">1. Device enrollment (single-use, 2h TTL):</span><br>
                 POST /api/v1/devices/enroll?secret=... &rarr; <span class="txt-yellow">202 PENDING</span><br>
-                <span class="txt-dim">Client stores the one-time device token; server stores its SHA-256 fingerprint</span><br><br>
+                <span class="txt-dim">Client sends X25519 public key only; pins server public key &amp; fingerprint</span><br><br>
                 <span class="txt-green txt-bold">2. Local host approval:</span><br>
                 <span class="cmd-prompt">host@server:~$</span> scm server devices approve &lt;fingerprint_or_id&gt;<br>
-                <span class="txt-green">Device approved; status endpoint now returns {"approved": true}</span><br><br>
-                <span class="txt-cyan txt-bold">3. Unlock and use the vault:</span><br>
-                HKDF(device token) &rarr; AES-256-GCM request body encryption<br>
-                Server decrypts &rarr; verifies master password &rarr; session token<br>
-                <span class="txt-dim">Responses are normal JSON &mdash; terminate TLS at the server or reverse proxy</span>
+                <span class="txt-green">Secret auto-rotates; device approved with no restart</span><br><br>
+                <span class="txt-cyan txt-bold">3. Unlock &amp; use the vault (v2 E2E):</span><br>
+                X25519 + HKDF-SHA256 &rarr; bidirectional AES-256-GCM + AAD<br>
+                Timestamp + nonce replay protection (no raw token on wire)<br>
+                <span class="txt-dim">Browser SPA uses v1 fallback &mdash; use HTTPS/TLS where available</span>
               </div>
             </div>
           </div>
@@ -452,8 +468,79 @@ Stale (&gt;365d):    0
     </div>
   </section>
 
+  <!-- Documentation Section -->
+  <section id="docs" class="section section-alt">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-tag">Documentation by Audience</div>
+        <h2 class="section-title">Find the Right Guide Fast</h2>
+        <p class="section-desc">
+          The documentation is split by audience: installation, everyday use, server operations, security review, troubleshooting, and technical references.
+        </p>
+      </div>
+
+      <div class="features-grid">
+        <a class="feature-card link-card" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/getting-started.md" target="_blank" rel="noopener">
+          <div class="feature-icon-wrapper">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+          </div>
+          <h3 class="feature-title">Getting Started</h3>
+          <p class="feature-text">Requirements, source install, first vault setup, launching desktop or CLI, and where files live.</p>
+        </a>
+
+        <a class="feature-card link-card cyan" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/user-guide.md" target="_blank" rel="noopener">
+          <div class="feature-icon-wrapper">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </div>
+          <h3 class="feature-title">User Guide</h3>
+          <p class="feature-text">Desktop surfaces, CLI workflows, TOTP, password health, HIBP, backups, lockout, wipe, and migration.</p>
+        </a>
+
+        <a class="feature-card link-card purple" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/server-guide.md" target="_blank" rel="noopener">
+          <div class="feature-icon-wrapper">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/></svg>
+          </div>
+          <h3 class="feature-title">Server Guide</h3>
+          <p class="feature-text">Run Server Mode natively (no Docker) or with Docker Compose, reverse proxies, logs, and backups.</p>
+        </a>
+
+        <a class="feature-card link-card cyan" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/device-registration.md" target="_blank" rel="noopener">
+          <div class="feature-icon-wrapper">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+          </div>
+          <h3 class="feature-title">Device Registration Guide</h3>
+          <p class="feature-text">Step-by-step web browser and desktop client enrollment, fingerprint verification, approval, and revocation.</p>
+        </a>
+
+        <a class="feature-card link-card" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/security.md" target="_blank" rel="noopener">
+          <div class="feature-icon-wrapper">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <h3 class="feature-title">Security Model</h3>
+          <p class="feature-text">Active cryptography, storage format, memory and clipboard handling, server defenses, threat model, and limitations.</p>
+        </a>
+
+        <a class="feature-card link-card cyan" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/troubleshooting.md" target="_blank" rel="noopener">
+          <div class="feature-icon-wrapper">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </div>
+          <h3 class="feature-title">Troubleshooting</h3>
+          <p class="feature-text">Common setup, login, enrollment, Docker, reverse-proxy, lockout, migration, and recovery problems.</p>
+        </a>
+
+        <a class="feature-card link-card purple" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/reference/server-api.md" target="_blank" rel="noopener">
+          <div class="feature-icon-wrapper">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          </div>
+          <h3 class="feature-title">CLI &amp; Server API Reference</h3>
+          <p class="feature-text">Every modern CLI command and option, desktop launch flags, HTTP routes, headers, status codes, and payload encryption format.</p>
+        </a>
+      </div>
+    </div>
+  </section>
+
   <!-- Key Capabilities -->
-  <section id="features" class="section section-alt">
+  <section id="features" class="section">
     <div class="container">
       <div class="section-header">
         <div class="section-tag">Implemented Capabilities</div>
@@ -553,77 +640,6 @@ Stale (&gt;365d):    0
             <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Append-only by convention; not tamper-evident against host access</li>
           </ul>
         </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Documentation Section -->
-  <section id="docs" class="section">
-    <div class="container">
-      <div class="section-header">
-        <div class="section-tag">Documentation by Audience</div>
-        <h2 class="section-title">Find the Right Guide Fast</h2>
-        <p class="section-desc">
-          The documentation is split by audience: installation, everyday use, server operations, security review, troubleshooting, and technical references.
-        </p>
-      </div>
-
-      <div class="features-grid">
-        <a class="feature-card link-card" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/getting-started.md" target="_blank" rel="noopener">
-          <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
-          </div>
-          <h3 class="feature-title">Getting Started</h3>
-          <p class="feature-text">Requirements, source install, first vault setup, launching desktop or CLI, and where files live.</p>
-        </a>
-
-        <a class="feature-card link-card cyan" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/user-guide.md" target="_blank" rel="noopener">
-          <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-          </div>
-          <h3 class="feature-title">User Guide</h3>
-          <p class="feature-text">Desktop surfaces, CLI workflows, TOTP, password health, HIBP, backups, lockout, wipe, and migration.</p>
-        </a>
-
-        <a class="feature-card link-card purple" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/server-guide.md" target="_blank" rel="noopener">
-          <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/></svg>
-          </div>
-          <h3 class="feature-title">Server Guide</h3>
-          <p class="feature-text">Run Server Mode natively (no Docker) or with Docker Compose, reverse proxies, logs, and backups.</p>
-        </a>
-
-        <a class="feature-card link-card cyan" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/device-registration.md" target="_blank" rel="noopener">
-          <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-          </div>
-          <h3 class="feature-title">Device Registration Guide</h3>
-          <p class="feature-text">Step-by-step web browser and desktop client enrollment, fingerprint verification, approval, and revocation.</p>
-        </a>
-
-        <a class="feature-card link-card" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/security.md" target="_blank" rel="noopener">
-          <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          </div>
-          <h3 class="feature-title">Security Model</h3>
-          <p class="feature-text">Active cryptography, storage format, memory and clipboard handling, server defenses, threat model, and limitations.</p>
-        </a>
-
-        <a class="feature-card link-card cyan" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/troubleshooting.md" target="_blank" rel="noopener">
-          <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-          </div>
-          <h3 class="feature-title">Troubleshooting</h3>
-          <p class="feature-text">Common setup, login, enrollment, Docker, reverse-proxy, lockout, migration, and recovery problems.</p>
-        </a>
-
-        <a class="feature-card link-card purple" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/reference/server-api.md" target="_blank" rel="noopener">
-          <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-          </div>
-          <h3 class="feature-title">CLI &amp; Server API Reference</h3>
-          <p class="feature-text">Every modern CLI command and option, desktop launch flags, HTTP routes, headers, status codes, and payload encryption format.</p>
-        </a>
       </div>
     </div>
   </section>
@@ -862,7 +878,7 @@ Stale (&gt;365d):    0
               <td><strong>Row encryption</strong></td>
               <td class="highlight-col">Fernet (AES-128-CBC + HMAC-SHA256)</td>
               <td>Same server-side row encryption</td>
-              <td>Server-side encryption; responses are normal JSON</td>
+              <td>v2 X25519 bidirectional AES-256-GCM on transport</td>
             </tr>
             <tr>
               <td><strong>Network transport</strong></td>
@@ -873,8 +889,8 @@ Stale (&gt;365d):    0
             <tr>
               <td><strong>Device access</strong></td>
               <td class="highlight-col">Local OS account and file permissions</td>
-              <td>Enrollment secret + pending record + local host approval; <code>404 Service unavailable</code> for unapproved devices</td>
-              <td>Device must be enrolled and approved; stores one-time device token</td>
+              <td>Single-use (2h TTL) enrollment + host approval; <code>404</code> for unapproved</td>
+              <td>X25519 keypair + pinned server fingerprint; zero raw token in headers</td>
             </tr>
             <tr>
               <td><strong>Idle / session handling</strong></td>

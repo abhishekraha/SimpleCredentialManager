@@ -111,6 +111,61 @@ class TestDeviceRegistry(unittest.TestCase):
         self.assertEqual(len(devices), 1)
         self.assertEqual(devices[0]["status"], "APPROVED")
 
+    def test_enrollment_token_expires_after_two_hours_and_auto_rotates(self):
+        import time
+        from dev.abhishekraha.secretmanager.server.DeviceRegistry import ENROLLMENT_TOKEN_TTL_SECONDS
+
+        token1 = self.registry.get_or_create_enrollment_token()
+        self.assertFalse(self.registry.is_enrollment_token_expired())
+        remaining = self.registry.get_enrollment_token_remaining_seconds()
+        self.assertIsNotNone(remaining)
+        self.assertGreater(remaining, 0)
+
+        # Simulate token older than 2 hours
+        data = self.registry._read_data()
+        data["enrollment_token_created_at"] = time.time() - ENROLLMENT_TOKEN_TTL_SECONDS - 10
+        self.registry._write_data(data)
+
+        self.assertTrue(self.registry.is_enrollment_token_expired())
+        self.assertEqual(self.registry.get_enrollment_token_remaining_seconds(), 0)
+
+        # get_or_create_enrollment_token auto-rotates when expired
+        token2 = self.registry.get_or_create_enrollment_token(rotate_if_expired=True)
+        self.assertNotEqual(token1, token2)
+        self.assertFalse(self.registry.is_enrollment_token_expired())
+
+    def test_multi_user_enrollment_token_pool_single_use_and_expiry(self):
+        import time
+        from dev.abhishekraha.secretmanager.server.DeviceRegistry import ENROLLMENT_TOKEN_TTL_SECONDS
+
+        # Issue 5 unique tokens concurrently for 5 users
+        tokens = [self.registry.issue_enrollment_token() for _ in range(5)]
+        self.assertEqual(len(set(tokens)), 5)
+        self.assertEqual(self.registry.count_active_enrollment_tokens(), 5)
+
+        # Users 1, 2, 3 register within 2 hours — each token works once and leaves others valid
+        for tok in tokens[:3]:
+            ok, reason = self.registry.consume_enrollment_token(tok)
+            self.assertTrue(ok, reason)
+            # Reusing the same token must fail with ALREADY_USED tombstone for host logs
+            ok_again, reuse_reason = self.registry.consume_enrollment_token(tok)
+            self.assertFalse(ok_again)
+            self.assertIn("ALREADY_USED", reuse_reason)
+
+        self.assertEqual(self.registry.count_active_enrollment_tokens(), 2)
+
+        # Simulate >2 hours passing: remaining tokens 4 & 5 expire
+        future_now = time.time() + ENROLLMENT_TOKEN_TTL_SECONDS + 10
+        ok4, reason4 = self.registry.consume_enrollment_token(tokens[3], now=future_now)
+        self.assertFalse(ok4)
+        self.assertIn("EXPIRED", reason4)
+        self.assertEqual(self.registry.count_active_enrollment_tokens(now=future_now), 0)
+
+        # Raw plaintext tokens are never stored in devices.json
+        raw = self.storage_path.read_text(encoding="utf-8")
+        for tok in tokens:
+            self.assertNotIn(tok, raw)
+
 
 if __name__ == "__main__":
     unittest.main()
