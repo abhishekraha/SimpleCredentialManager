@@ -82,14 +82,16 @@ The repository contains helper functions for Argon2id (`derive_master_km`), HKDF
 
 ### TOTP handling
 
-`TotpService` parses Base32 secrets and `otpauth://` URIs and generates RFC 6238 codes locally (6 digits, 30-second period, SHA-1 by default). QR-code camera scanning is not implemented. TOTP secrets are stored in the encrypted `payload_encrypted` field.
+`TotpService` parses Base32 secrets and `otpauth://` URIs and generates RFC 6238 codes locally (6 digits, 30-second period, SHA-1 by default for RFC 6238 authenticator compatibility — not used for vault hashing). QR-code camera scanning is not implemented. TOTP secrets are stored in the encrypted `payload_encrypted` field.
 
 ### Password health and HIBP
 
 `PasswordHealthService` scores entropy/complexity, detects reused passwords, flags stale entries, and optionally checks HaveIBeenPwned using k-anonymity:
-- SHA-1 of the password is computed locally.
+- SHA-1 of the password is computed locally **solely because HIBP's public Pwned Passwords API only accepts SHA-1** (it is never used to store, verify, or encrypt vault credentials).
 - Only the first 5 hex characters are sent over HTTPS to `api.pwnedpasswords.com`.
 - The remaining hash suffix is compared locally.
+
+For vault and transport security, SCM uses **Scrypt**, **Fernet (AES-128-CBC + HMAC-SHA256)**, **HMAC-SHA256 / HKDF-SHA256**, **SHA-256** fingerprints/tombstones, and **v2 X25519 + AES-256-GCM** transport encryption.
 
 This network request is opt-in per audit run (`--breaches` in CLI or the UI breach action).
 

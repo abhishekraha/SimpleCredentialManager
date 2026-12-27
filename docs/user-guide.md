@@ -39,7 +39,7 @@ Credentials support:
 
 ### Password health and HIBP
 
-The modern UI includes password health checks and an optional HaveIBeenPwned k-anonymity audit. HIBP checks send only the first five characters of a SHA-1 password hash to the HIBP API; matching is done locally. The HIBP endpoint is contacted only when you explicitly run a breach audit.
+The modern UI includes password health checks and an optional HaveIBeenPwned k-anonymity audit. HIBP checks compute a SHA-1 hash locally (required because HIBP's public API only accepts SHA-1) and send only the first five characters to the HIBP API; matching is done locally. SHA-1 is **never** used to store, verify, or encrypt your vault credentials. The HIBP endpoint is contacted only when you explicitly run a breach audit.
 
 ### Switching between local and remote backends
 
