@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Simple Credential Manager (SCM) — Sovereign, Zero-Cloud Password & 2FA Vault</title>
-  <meta name="description" content="Local-first, sovereign credential manager built for developers and power users. Featuring Argon2id, Two-Tier Envelope Encryption (KEK/DEK), SQLite WAL, RFC 6238 TOTP, and native memory zeroing.">
+  <title>Simple Credential Manager (SCM) - Local-First Password &amp; TOTP Vault</title>
+  <meta name="description" content="Open-source, local-first credential vault and RFC 6238 TOTP authenticator with a PySide6 desktop app, Typer/Rich CLI, and optional self-hosted Server Mode with device approval.">
   <link rel="icon" type="image/svg+xml" href="assets/scm-logo.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,36 +21,40 @@
       <a href="#" class="brand-link">
         <img src="assets/scm-logo.svg" alt="SCM Logo" class="brand-logo-img" width="34" height="34">
         <span>SCM</span>
-        <span class="brand-tag">v3.1 Architecture</span>
+        <span class="brand-tag">v3.2.0</span>
       </a>
 
       <ul class="nav-links">
-        <li><a href="#modes">Operational Modes</a></li>
-        <li><a href="#features">Superpowers</a></li>
+        <li><a href="#modes">Modes</a></li>
+        <li><a href="#features">Capabilities</a></li>
+        <li><a href="#docs">Documentation</a></li>
         <li><a href="#quickstart">Quickstart</a></li>
+        <li><a href="#device-registration">Device Registration</a></li>
         <li><a href="#architecture">Architecture</a></li>
-        <li><a href="#security">Security Model</a></li>
+        <li><a href="#security">Security</a></li>
         <li><a href="https://github.com/abhishekraha/SimpleCredentialManager" target="_blank" rel="noopener" class="nav-cta">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
           </svg>
-          <span>Star on GitHub</span>
+          <span>GitHub</span>
         </a></li>
       </ul>
 
       <button class="mobile-toggle" onclick="toggleMobileMenu()" aria-label="Toggle navigation">
-        <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path>
         </svg>
       </button>
     </div>
 
-    <div id="mobileMenu" class="mobile-menu" style="display: none;">
-      <a href="#modes" onclick="toggleMobileMenu()">Operational Modes</a>
-      <a href="#features" onclick="toggleMobileMenu()">Superpowers</a>
+    <div id="mobileMenu" class="mobile-menu">
+      <a href="#modes" onclick="toggleMobileMenu()">Modes</a>
+      <a href="#features" onclick="toggleMobileMenu()">Capabilities</a>
+      <a href="#docs" onclick="toggleMobileMenu()">Documentation</a>
       <a href="#quickstart" onclick="toggleMobileMenu()">Quickstart</a>
+      <a href="#device-registration" onclick="toggleMobileMenu()">Device Registration</a>
       <a href="#architecture" onclick="toggleMobileMenu()">Architecture</a>
-      <a href="#security" onclick="toggleMobileMenu()">Security Model</a>
+      <a href="#security" onclick="toggleMobileMenu()">Security</a>
       <a href="https://github.com/abhishekraha/SimpleCredentialManager" target="_blank" rel="noopener">GitHub</a>
     </div>
   </header>
@@ -60,79 +64,79 @@
     <div class="container">
       <div class="badge-pill">
         <span class="badge-dot"></span>
-        <span>Local-First Sovereign Credential Infrastructure</span>
+        <span>Local-first vault &bull; Self-hosted server optional</span>
       </div>
 
       <h1 class="hero-title">
-        Your Vault. Your Hardware. <br>
-        <span class="gradient-text">Zero Cloud Dependencies.</span>
+        Your Vault. Your Machine.<br>
+        <span class="gradient-text">Or Your Own Server.</span>
       </h1>
 
       <p class="hero-subtitle">
-        Simple Credential Manager is a high-assurance, military-grade credential vault and RFC 6238 2FA authenticator. Designed for developers, engineers, and privacy minimalists who refuse to surrender their master keys to the cloud.
+        Simple Credential Manager is an open-source credential vault and RFC 6238 TOTP authenticator with a modern PySide6 desktop app, a Typer/Rich CLI, and an optional FastAPI Server Mode. No vendor cloud account, no subscription, and no telemetry.
       </p>
 
-      <div class="hero-badges-strip" role="region" aria-label="Security and Technical Specifications">
-        <button type="button" class="tech-badge" data-tech="argon2id" aria-haspopup="dialog" aria-label="Learn about Argon2id KDF">
+      <div class="hero-badges-strip" role="region" aria-label="Technical specifications">
+        <button type="button" class="tech-badge" data-tech="scrypt" aria-haspopup="dialog" aria-label="Learn about Scrypt key derivation">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          <span>Argon2id (64MB/3-iter)</span>
+          <span>Scrypt Split-Material</span>
           <span class="badge-hint">info</span>
         </button>
-        <button type="button" class="tech-badge" data-tech="envelope" aria-haspopup="dialog" aria-label="Learn about Two-Tier Envelope Encryption">
+        <button type="button" class="tech-badge" data-tech="vault-encryption" aria-haspopup="dialog" aria-label="Learn about Fernet row encryption">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          <span>Two-Tier Envelope (KEK/DEK)</span>
+          <span>Fernet Row Encryption</span>
           <span class="badge-hint">info</span>
         </button>
-        <button type="button" class="tech-badge" data-tech="sqlite-wal" aria-haspopup="dialog" aria-label="Learn about SQLite WAL Mode">
+        <button type="button" class="tech-badge" data-tech="sqlite-wal" aria-haspopup="dialog" aria-label="Learn about SQLite WAL and blind indexing">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7v10c0 2 1.5 3 3.5 3h9c2 0 3.5-1 3.5-3V7c0-2-1.5-3-3.5-3h-9C5.5 4 4 5 4 7z"/><line x1="9" y1="9" x2="15" y2="9"/><line x1="9" y1="13" x2="15" y2="13"/></svg>
-          <span>SQLite WAL Mode</span>
+          <span>SQLite WAL + Blind Index</span>
           <span class="badge-hint">info</span>
         </button>
-        <button type="button" class="tech-badge" data-tech="totp" aria-haspopup="dialog" aria-label="Learn about RFC 6238 TOTP 2FA">
+        <button type="button" class="tech-badge" data-tech="totp" aria-haspopup="dialog" aria-label="Learn about RFC 6238 TOTP">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
           <span>RFC 6238 TOTP 2FA</span>
           <span class="badge-hint">info</span>
         </button>
-        <button type="button" class="tech-badge" data-tech="hibp" aria-haspopup="dialog" aria-label="Learn about HIBP k-Anonymity Leak Check">
+        <button type="button" class="tech-badge" data-tech="hibp" aria-haspopup="dialog" aria-label="Learn about HIBP k-anonymity checks">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10H12V2z"/></svg>
           <span>HIBP k-Anonymity</span>
           <span class="badge-hint">info</span>
         </button>
-        <button type="button" class="tech-badge" data-tech="secure-buffer" aria-haspopup="dialog" aria-label="Learn about SecureBuffer Memory Zeroing">
+        <button type="button" class="tech-badge" data-tech="secure-buffer" aria-haspopup="dialog" aria-label="Learn about SecureBuffer memory clearing">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          <span>SecureBuffer Memory Zeroing</span>
+          <span>SecureBuffer</span>
           <span class="badge-hint">info</span>
         </button>
-        <button type="button" class="tech-badge" data-tech="zero-clipboard" aria-haspopup="dialog" aria-label="Learn about Zero-Trace OS Clipboard">
+        <button type="button" class="tech-badge" data-tech="clipboard" aria-haspopup="dialog" aria-label="Learn about clipboard auto-clear">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-          <span>Zero-Trace OS Clipboard</span>
+          <span>30s Clipboard Clear</span>
           <span class="badge-hint">info</span>
         </button>
-        <button type="button" class="tech-badge" data-tech="cross-platform" aria-haspopup="dialog" aria-label="Learn about Cross-Platform Architecture">
+        <button type="button" class="tech-badge" data-tech="cross-platform" aria-haspopup="dialog" aria-label="Learn about cross-platform deployment">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-          <span>Cross-Platform (Win/macOS/Linux)</span>
+          <span>Windows &middot; macOS &middot; Linux</span>
           <span class="badge-hint">info</span>
         </button>
       </div>
 
       <div class="hero-actions">
         <a href="#quickstart" class="btn btn-primary">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-          <span>Get Started in 30 Seconds</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <span>Get Started</span>
         </a>
-        <a href="https://github.com/abhishekraha/SimpleCredentialManager" target="_blank" rel="noopener" class="btn btn-secondary">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+        <a href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/README.md" target="_blank" rel="noopener" class="btn btn-secondary">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+          <span>Documentation</span>
+        </a>
+        <a href="https://github.com/abhishekraha/SimpleCredentialManager" target="_blank" rel="noopener" class="btn btn-outline">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
           </svg>
-          <span>View Source Code</span>
-        </a>
-        <a href="#architecture" class="btn btn-outline">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
-          <span>Architecture Deep Dive</span>
+          <span>View Source</span>
         </a>
       </div>
 
-      <!-- Interactive Terminal Showcase -->
+      <!-- Interactive Terminal Showcase (illustrative) -->
       <div class="hero-terminal-wrapper">
         <div class="terminal-window">
           <div class="terminal-header">
@@ -142,11 +146,11 @@
               <span class="dot dot-green"></span>
             </div>
             <div class="terminal-title">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-              scm interactive-shell &mdash; zsh / powershell
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+              scm &mdash; illustrative terminal session
             </div>
             <div class="terminal-actions">
-              <span class="txt-dim" style="font-size: 0.75rem;">SHA-256 Verified</span>
+              <span class="txt-dim" style="font-size: 0.75rem;">v3.2.0 &middot; local vault</span>
             </div>
           </div>
 
@@ -170,77 +174,70 @@
             <div id="tab-list" class="tab-content active">
               <div class="cmd-line">
                 <div>
-                  <span class="cmd-prompt">user@workstation:~$</span> <span class="cmd-text">python SimpleCredentialManagerCli.py list</span>
+                  <span class="cmd-prompt">user@workstation:~$</span> <span class="cmd-text">scm list</span>
                 </div>
-                <button class="copy-btn" onclick="copyCode(this, 'python SimpleCredentialManagerCli.py list')">Copy</button>
+                <button class="copy-btn" onclick="copyCode(this, 'scm list')">Copy</button>
               </div>
-              <div class="cmd-output"><span class="txt-green">Unlocked vault:</span> ~/.simpleCredentialManager/vault.scmdb (Argon2id + SQLite WAL)
-┌──────────┬─────────────────────────┬───────────────────┬─────────┬─────────────────────┐
-│ <span class="txt-bold">Index</span>    │ <span class="txt-bold">Service / Name</span>          │ <span class="txt-bold">Username</span>          │ <span class="txt-bold">2FA/TOTP</span>│ <span class="txt-bold">Last Updated</span>        │
-├──────────┼─────────────────────────┼───────────────────┼─────────┼─────────────────────┤
-│ 1        │ <span class="txt-cyan">aws-production-root</span>     │ devops@corp.internal │ <span class="txt-green">ENABLED</span> │ 2026-10-29 18:04:12 │
-│ 2        │ <span class="txt-cyan">github-personal-token</span>   │ abhishekraha      │ <span class="txt-green">ENABLED</span> │ 2026-10-28 09:22:15 │
-│ 3        │ <span class="txt-cyan">gpg-signing-subkeystore</span> │ secops@domain.io  │ <span class="txt-yellow">N/A</span>     │ 2026-10-25 14:10:00 │
-│ 4        │ <span class="txt-cyan">postgres-readreplica</span>    │ cluster_adm       │ <span class="txt-yellow">N/A</span>     │ 2026-10-20 21:44:03 │
-└──────────┴─────────────────────────┴───────────────────┴─────────┴─────────────────────┘
-<span class="txt-dim">Showing 4 encrypted records in memory (SecureBuffer active, lock timeout: 60s)</span></div>
+              <div class="cmd-output"><span class="txt-green">Unlocked vault:</span> ~/.simpleCredentialManager/vault.scmdb
+<span class="txt-dim">Storage: Scrypt split-material key derivation + Fernet row encryption (SQLite WAL)</span>
+
+NAME                     USERNAME               TOTP      UPDATED
+<span class="txt-cyan">aws-production-root</span>      devops@example.test    <span class="txt-green">ENABLED</span>   2026-10-29 18:04
+<span class="txt-cyan">github-personal-token</span>    alice                  <span class="txt-green">ENABLED</span>   2026-10-28 09:22
+<span class="txt-cyan">postgres-readreplica</span>     cluster_admin          <span class="txt-yellow">N/A</span>       2026-10-20 21:44
+
+<span class="txt-dim">Showing 3 records &middot; desktop idle timer: 60s</span></div>
             </div>
 
             <!-- TAB 2: GET CLIP -->
             <div id="tab-get" class="tab-content">
               <div class="cmd-line">
                 <div>
-                  <span class="cmd-prompt">user@workstation:~$</span> <span class="cmd-text">python SimpleCredentialManagerCli.py get github-personal-token --clip</span>
+                  <span class="cmd-prompt">user@workstation:~$</span> <span class="cmd-text">scm get github-personal-token --clip</span>
                 </div>
-                <button class="copy-btn" onclick="copyCode(this, 'python SimpleCredentialManagerCli.py get github-personal-token --clip')">Copy</button>
+                <button class="copy-btn" onclick="copyCode(this, 'scm get github-personal-token --clip')">Copy</button>
               </div>
-              <div class="cmd-output"><span class="txt-dim">[1/2] Blind index matched in 0.42ms via HMAC-SHA256(name, Pepper)</span>
-<span class="txt-dim">[2/2] Row-level AEAD decrypted in 0.18ms</span>
-
-<span class="txt-green">✔ Credential copied to system clipboard!</span>
-  • OS Privacy Flags: <span class="txt-cyan">ExcludeFromClipboardHistory: ACTIVE</span>
-  • Memory Security:  <span class="txt-cyan">SecureBuffer zeroed after transfer</span>
-  • Auto-Erase Timer: <span class="txt-yellow">Clipboard will overwrite with zeros in 30 seconds</span></div>
+              <div class="cmd-output"><span class="txt-green">Credential copied to the system clipboard.</span>
+  Auto-clear: <span class="txt-yellow">30 seconds if the clipboard still contains the copied value</span>
+  Platform hints: <span class="txt-cyan">applied on Windows/macOS where supported</span>
+  Audit event: <span class="txt-dim">secret_copied &rarr; ~/.config/.simpleCredentialManager/.simpleCredentialManager.audit.log</span></div>
             </div>
 
             <!-- TAB 3: TOTP -->
             <div id="tab-totp" class="tab-content">
               <div class="cmd-line">
                 <div>
-                  <span class="cmd-prompt">user@workstation:~$</span> <span class="cmd-text">python SimpleCredentialManagerCli.py totp aws-production-root</span>
+                  <span class="cmd-prompt">user@workstation:~$</span> <span class="cmd-text">scm totp aws-production-root</span>
                 </div>
-                <button class="copy-btn" onclick="copyCode(this, 'python SimpleCredentialManagerCli.py totp aws-production-root')">Copy</button>
+                <button class="copy-btn" onclick="copyCode(this, 'scm totp aws-production-root')">Copy</button>
               </div>
-              <div class="cmd-output"><span class="txt-green">RFC 6238 Standard Time-based One-Time Password:</span>
+              <div class="cmd-output"><span class="txt-green">RFC 6238 time-based one-time password:</span>
 
-  Service:  <span class="txt-bold">aws-production-root</span>
-  Account:  devops@corp.internal
+  Service:      <span class="txt-bold">aws-production-root</span>
+  Account:      devops@example.test
   Current Code: <span id="liveTotpCode" class="txt-cyan txt-bold" style="font-size: 1.25rem; letter-spacing: 2px;">849 201</span>  <span id="liveTotpTimer" class="txt-yellow">(22s remaining)</span>
 
-<span class="txt-dim">Press [Enter] to copy TOTP token directly to clipboard or [Ctrl+C] to abort.</span></div>
+<span class="txt-dim">Press [Enter] to copy the code to the clipboard or [Ctrl+C] to abort.</span></div>
             </div>
 
             <!-- TAB 4: HEALTH -->
             <div id="tab-health" class="tab-content">
               <div class="cmd-line">
                 <div>
-                  <span class="cmd-prompt">user@workstation:~$</span> <span class="cmd-text">python SimpleCredentialManagerCli.py health --breaches</span>
+                  <span class="cmd-prompt">user@workstation:~$</span> <span class="cmd-text">scm health --breaches</span>
                 </div>
-                <button class="copy-btn" onclick="copyCode(this, 'python SimpleCredentialManagerCli.py health --breaches')">Copy</button>
+                <button class="copy-btn" onclick="copyCode(this, 'scm health --breaches')">Copy</button>
               </div>
-              <div class="cmd-output">Running Vault Security & Integrity Diagnostics:
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-[1/4] Shannon Entropy & Complexity Audit:
-      <span class="txt-green">✔ 100% of stored passwords exceed 72-bit Shannon entropy floor.</span>
-[2/4] Password Re-use Cross-Check:
-      <span class="txt-green">✔ 0 collisions detected across 4 distinct records.</span>
-[3/4] HaveIBeenPwned k-Anonymity Leak Check (SHA-1 prefix-only 5 chars query):
-      Querying 0.00% plain text over wire...
-      <span class="txt-green">✔ All credentials clean. Zero breach appearances detected.</span>
-[4/4] SQLite Integrity Check:
-      <span class="txt-green">✔ WAL clean, PRAGMA integrity_check == ok.</span>
+              <div class="cmd-output"><span class="txt-bold">Password Health Audit</span>
+----------------------------------------
+Vault score:      <span class="txt-green">strong</span>
+Records audited:  3
+Weak passwords:   0
+Reused groups:    0
+Stale (&gt;365d):    0
 
-<span class="txt-bold txt-green">OVERALL VAULT HEALTH SCORE: 100/100 (A+)</span></div>
+<span class="txt-green">HIBP k-anonymity check:</span> only the first 5 hex characters of each SHA-1 hash leave the machine.
+<span class="txt-dim">Breach checking is opt-in with --breaches or the UI action.</span></div>
             </div>
           </div>
         </div>
@@ -253,30 +250,30 @@
     <div class="container">
       <div class="section-header">
         <div class="section-tag">Deployment &amp; Workflows</div>
-        <h2 class="section-title">Two Sovereign Operational Modes</h2>
+        <h2 class="section-title">Two Ways to Run Your Vault</h2>
         <p class="section-desc">
-          Choose the deployment model that best fits your workflow. Click either mode below to explore its architectural details and interface workflows.
+          Start with a local desktop vault, or self-host Server Mode for browser and remote desktop access. Both use the same encrypted SQLite vault model.
         </p>
       </div>
 
       <div class="modes-toggle-container">
         <button type="button" class="mode-card-btn active" id="btn-mode-desktop" onclick="switchModeView('mode-desktop')">
           <div class="mode-card-icon">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
               <line x1="8" y1="21" x2="16" y2="21"/>
               <line x1="12" y1="17" x2="12" y2="21"/>
             </svg>
           </div>
           <div class="mode-card-header">
-            <h3>Mode 1: Standalone Desktop Client</h3>
-            <span class="mode-card-sub">Air-gapped local workstation &bull; PySide6 GUI &bull; Rich CLI</span>
+            <h3>Mode 1: Local Desktop &amp; CLI</h3>
+            <span class="mode-card-sub">Workstation vault &bull; PySide6 surfaces &bull; Typer/Rich CLI</span>
           </div>
         </button>
 
         <button type="button" class="mode-card-btn" id="btn-mode-server" onclick="switchModeView('mode-server')">
           <div class="mode-card-icon">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <rect x="2" y="2" width="20" height="8" rx="2" ry="2"/>
               <rect x="2" y="14" width="20" height="8" rx="2" ry="2"/>
               <line x1="6" y1="6" x2="6.01" y2="6"/>
@@ -284,8 +281,8 @@
             </svg>
           </div>
           <div class="mode-card-header">
-            <h3>Mode 2: SCM Server Mode &amp; Dashboard</h3>
-            <span class="mode-card-sub">Self-hosted background service &bull; WebCrypto AES-GCM &bull; Device Whitelist</span>
+            <h3>Mode 2: Self-Hosted Server Mode</h3>
+            <span class="mode-card-sub">FastAPI + web dashboard &bull; native or Docker &bull; device approval</span>
           </div>
         </button>
       </div>
@@ -296,20 +293,20 @@
           <div class="mode-text-col">
             <div class="badge-pill" style="margin-bottom: 1rem;">
               <span class="badge-dot"></span>
-              <span>Workstation Sovereign Security</span>
+              <span>Workstation-first security</span>
             </div>
-            <h3>Air-Gapped, Zero-Cloud Desktop Operation</h3>
+            <h3>Local Vault, No Server Required</h3>
             <p>
-              Mode 1 operates entirely locally on your physical machine with zero network listening sockets or external communication. Designed for developers and security analysts who require immediate access to credentials directly from their desktop or development shell.
+              Mode 1 stores credentials in an encrypted SQLite database under your home directory. Vault operations make no network calls; the only optional network features are GitHub release checks and the opt-in HaveIBeenPwned audit.
             </p>
             <ul class="feature-list" style="margin: 1.5rem 0;">
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Modern 3-Pane Desktop GUI (PySide6)</strong>: Dark &amp; Light themes, live search filter, categories, and tags.</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>RFC 6238 TOTP Arc</strong>: Embedded circular SVG/Qt countdown timer with 1-click token copying.</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Rich / Typer CLI</strong>: Terminal tables, clipboard auto-erase in 30 seconds, and scriptable headless JSON output.</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Inactivity Auto-Lock</strong>: Memory is zeroed via <code>SecureBuffer</code> after 60 seconds of idle time.</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Modern PySide6 desktop UI:</strong> three-pane vault window, command palette, tray popover, dark/light session toggle, categories, tags, favorites, and TOTP countdown.</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Modern CLI + legacy admin tools:</strong> list, get, add, TOTP, and password health in the modern CLI; CSV/encrypted-backup import/export, bulk insert, and master-password change in the legacy UI/CLI.</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>30-second clipboard auto-clear:</strong> clears only if the clipboard still holds the copied value, with platform privacy hints where supported.</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Inactivity lock:</strong> the modern desktop window locks after 60 seconds of inactivity and clears the derived vault key from memory.</li>
             </ul>
             <div class="code-snippet">
-              <code># Launch Modern Desktop UI<br>python SimpleCredentialManagerUi.py<br><br># Launch Interactive CLI<br>python SimpleCredentialManagerCli.py interactive</code>
+              <code># Launch Modern Desktop UI<br>python SimpleCredentialManagerUi.py<br><br># Launch Modern CLI (no subcommand opens the legacy menu)<br>python SimpleCredentialManagerCli.py list</code>
               <button class="copy-btn" onclick="copyCode(this, 'python SimpleCredentialManagerUi.py')">Copy</button>
             </div>
           </div>
@@ -319,18 +316,18 @@
                 <span class="term-dot dot-red"></span>
                 <span class="term-dot dot-yellow"></span>
                 <span class="term-dot dot-green"></span>
-                <span class="terminal-title">Desktop Mode Workflow</span>
+                <span class="terminal-title">Local Vault Lifecycle</span>
               </div>
               <div class="cmd-output" style="font-size: 0.85rem; padding: 1.25rem;">
-                <span class="txt-cyan txt-bold">1. Vault Locked:</span> ~/.simpleCredentialManager/vault.scmdb<br>
-                <span class="txt-dim">Encrypted via Argon2id (64MB) + Two-Tier Envelope (KEK/DEK)</span><br><br>
-                <span class="txt-green txt-bold">2. Master Password Prompt:</span><br>
-                Enter master password: [••••••••••••••••]<br>
-                <span class="txt-dim">Deriving KEK -&gt; Unwrapping 256-bit DEK into SecureBuffer RAM</span><br><br>
-                <span class="txt-cyan txt-bold">3. Active Session (60s Inactivity Timer):</span><br>
-                • Blind Index lookups in O(1) via HMAC-SHA256<br>
-                • Sensitive clipboard protected by OS privacy exclusion flags<br>
-                • 30s automatic clipboard memory erase
+                <span class="txt-cyan txt-bold">1. Vault at rest:</span> ~/.simpleCredentialManager/vault.scmdb<br>
+                <span class="txt-dim">SQLite WAL + Fernet-encrypted name, username, and payload fields</span><br><br>
+                <span class="txt-green txt-bold">2. Master password verified:</span><br>
+                <span class="txt-dim">Scrypt (N=16384, r=8, p=1) &rarr; 32B verifier + 32B vault key</span><br>
+                <span class="txt-dim">Vault key held in process memory while unlocked; zeroized on lock</span><br><br>
+                <span class="txt-cyan txt-bold">3. Active session (60s desktop idle timer):</span><br>
+                &bull; Full decrypted vault loaded into memory<br>
+                &bull; HMAC-SHA256 blind index for exact-name row updates<br>
+                &bull; Clipboard auto-clear after 30s if unchanged
               </div>
             </div>
           </div>
@@ -342,21 +339,21 @@
           <div class="mode-text-col">
             <div class="badge-pill" style="margin-bottom: 1rem; border-color: rgba(6, 182, 212, 0.4);">
               <span class="badge-dot" style="background: var(--cyan-400);"></span>
-              <span>Self-Hosted &bull; WebCrypto AES-GCM</span>
+              <span>Self-hosted &bull; device enrollment &bull; web dashboard</span>
             </div>
-            <h3>SCM Server Mode &amp; Zero-Dependency Web Dashboard</h3>
+            <h3>Server Mode with Local Device Approval</h3>
             <p>
-              Mode 2 hosts Simple Credential Manager as a lightweight, hardened web daemon. Ideal for home servers, self-hosted Raspberry Pis, or reverse-proxy subpaths (e.g. <code>/password/</code>) behind Nginx with hardware device whitelisting.
+              Mode 2 runs a FastAPI service with a web dashboard and REST API. It is designed for a home server, VM, or container behind TLS and optionally a reverse-proxy subpath such as <code>/password/</code>. The remote desktop client can connect to the same server.
             </p>
             <ul class="feature-list" style="margin: 1.5rem 0;">
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Physical Out-of-Band Whitelisting</strong>: Devices register via a secret token (<code>/enroll?secret=...</code>) and can <em>strictly</em> only be approved locally on the server host machine via the CLI (<code>scm server devices approve &lt;fingerprint&gt;</code>).</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Subtle 404 Defense</strong>: Unauthorized requests receive nondescript <code>HTTP 404 {"detail": "Service unavailable"}</code>, thwarting port scanners and honeypot crawlers.</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Device-Bound WebCrypto Transport Encryption</strong>: Request payloads (passwords, master unlock, secret CRUD) are encrypted client-side using AES-256-GCM keyed via HKDF from the approved device token.</li>
-              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Docker Containerized</strong>: Unprivileged UID 10001, persistent volume mounts for vault data/config, and internal CLI alias.</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Out-of-band device approval:</strong> devices enroll with the server enrollment secret, display a fingerprint, and wait until the host runs <code>scm server devices approve &lt;fingerprint_or_id&gt;</code>.</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Nondescript device gatekeeper:</strong> missing, pending, unknown, or revoked device tokens receive <code>HTTP 404 {"detail": "Service unavailable"}</code> on protected endpoints.</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Device-bound request payload encryption:</strong> clients encrypt POST/PUT/PATCH JSON bodies with AES-256-GCM using an HKDF-SHA256 key from the device token. Responses are plain JSON, so use HTTPS/TLS in production.</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <strong>Native or Docker deployment:</strong> run directly on any machine with launcher scripts or <code>scm server start</code>, or use Docker Compose (non-root UID 10001, healthcheck on <code>/healthz</code>, persistent volumes).</li>
             </ul>
             <div class="code-snippet">
-              <code># Start Server Mode via CLI<br>scm server start --host 0.0.0.0 --port 8080<br><br># Or run with Docker Compose<br>docker compose -f container/docker-compose.yml up -d --build<br><br># Approve Device on Server Host CLI<br>scm server devices approve &lt;fingerprint_or_id&gt;</code>
-              <button class="copy-btn" onclick="copyCode(this, 'scm server start --host 0.0.0.0 --port 8080')">Copy</button>
+              <code># Run directly on a machine (no Docker)<br>./scripts/launchers/SimpleCredentialManagerServer.sh   # or .bat on Windows<br>python SimpleCredentialManagerCli.py server start --host 127.0.0.1 --port 8080<br><br># Or run with Docker Compose from the repository root<br>docker compose -f container/docker-compose.yml up -d --build</code>
+              <button class="copy-btn" onclick="copyCode(this, 'python SimpleCredentialManagerCli.py server start --host 127.0.0.1 --port 8080')">Copy</button>
             </div>
           </div>
           <div class="mode-visual-col">
@@ -365,19 +362,19 @@
                 <span class="term-dot dot-red"></span>
                 <span class="term-dot dot-yellow"></span>
                 <span class="term-dot dot-green"></span>
-                <span class="terminal-title">Server Mode Workflow</span>
+                <span class="terminal-title">Server Device Lifecycle</span>
               </div>
               <div class="cmd-output" style="font-size: 0.85rem; padding: 1.25rem;">
-                <span class="txt-cyan txt-bold">1. Device Enrollment Request:</span><br>
-                POST /devices/enroll?secret=... &rarr; <span class="txt-yellow">PENDING</span><br>
-                Device Fingerprint: <span class="txt-dim font-mono">1a570153b65a8df...</span><br><br>
-                <span class="txt-green txt-bold">2. Local Host Physical Approval:</span><br>
-                <span class="cmd-prompt">host@server:~$</span> scm server devices approve 1a570153...<br>
-                <span class="txt-green">✔ Device 'Windows PC (Chrome)' approved.</span><br><br>
-                <span class="txt-cyan txt-bold">3. Device-Bound AES-256-GCM Transport:</span><br>
-                Browser HKDF(DeviceToken) &rarr; WebCrypto AES-GCM Encrypt<br>
-                Server Decrypts Payload &rarr; Validates Unlock Password<br><br>
-                <span class="txt-dim">Unapproved probes receive 404 Service unavailable</span>
+                <span class="txt-cyan txt-bold">1. Device enrollment:</span><br>
+                POST /api/v1/devices/enroll?secret=... &rarr; <span class="txt-yellow">202 PENDING</span><br>
+                <span class="txt-dim">Client stores the one-time device token; server stores its SHA-256 fingerprint</span><br><br>
+                <span class="txt-green txt-bold">2. Local host approval:</span><br>
+                <span class="cmd-prompt">host@server:~$</span> scm server devices approve &lt;fingerprint_or_id&gt;<br>
+                <span class="txt-green">Device approved; status endpoint now returns {"approved": true}</span><br><br>
+                <span class="txt-cyan txt-bold">3. Unlock and use the vault:</span><br>
+                HKDF(device token) &rarr; AES-256-GCM request body encryption<br>
+                Server decrypts &rarr; verifies master password &rarr; session token<br>
+                <span class="txt-dim">Responses are normal JSON &mdash; terminate TLS at the server or reverse proxy</span>
               </div>
             </div>
           </div>
@@ -386,184 +383,359 @@
     </div>
   </section>
 
-  <!-- Key Pillars & Superpowers -->
+  <!-- Key Capabilities -->
   <section id="features" class="section section-alt">
     <div class="container">
       <div class="section-header">
-        <div class="section-tag">High-Assurance Architecture</div>
-        <h2 class="section-title">Built Without Compromise. Engineered for Paranoia.</h2>
+        <div class="section-tag">Implemented Capabilities</div>
+        <h2 class="section-title">Practical Security, Accurately Documented</h2>
         <p class="section-desc">
-          Cloud password managers are high-value honeypots susceptible to server-side breaches and supply chain attacks. SCM replaces the cloud with local, cryptographically airtight sovereignty.
+          Every claim on this page reflects the current runtime. The full cryptography, threat model, and known limitations are documented in the Security Model guide.
         </p>
       </div>
 
       <div class="features-grid">
-        <!-- Feature 1 -->
         <div class="feature-card">
           <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           </div>
-          <h3 class="feature-title">Military-Grade Cryptography</h3>
+          <h3 class="feature-title">Scrypt + Fernet Vault</h3>
           <p class="feature-text">
-            Derives master keys using <strong>Argon2id</strong> (the memory-hard password hashing competition winner), rendering GPU/ASIC attacks ineffective.
+            Active authentication derives 64 bytes with Scrypt (N=16384, r=8, p=1) and a 16-byte salt: the first 32 bytes verify the password, and the last 32 bytes become the vault key.
           </p>
           <ul class="feature-list">
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Two-Tier Envelope Encryption (KEK + DEK)</li>
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> AES-256-GCM authenticated cipher with tag verification</li>
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Instant master password rotation with zero re-encryption of data</li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Fernet encrypts name, username, and payload fields per row</li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> AES-128-CBC confidentiality + HMAC-SHA256 authentication</li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Master-password change re-encrypts all rows under the new key</li>
           </ul>
         </div>
 
-        <!-- Feature 2 -->
         <div class="feature-card cyan">
           <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </div>
-          <h3 class="feature-title">SecureBuffer Memory Zeroing</h3>
+          <h3 class="feature-title">SecureBuffer &amp; Locking</h3>
           <p class="feature-text">
-            Python immutable strings leave sensitive artifacts in process memory. SCM overrides memory boundaries using bytearray wiping routines.
+            Mutable bytearrays hold the derived vault key and sensitive buffers. Locking clears the key and the in-memory vault map.
           </p>
           <ul class="feature-list">
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Explicit C-style memset overwrites RAM with zeros upon lock</li>
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Automated 60-second inactivity lock clears DEK from memory</li>
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Prevents core dump, swap file, and cold boot extraction</li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Native zeroization where available, with bytearray fallback</li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> 60-second desktop inactivity timer</li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Honest limitation: Python strings and host memory remain outside full control</li>
           </ul>
         </div>
 
-        <!-- Feature 3 -->
         <div class="feature-card purple">
           <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
           </div>
-          <h3 class="feature-title">Zero-Trace OS Clipboard</h3>
+          <h3 class="feature-title">30-Second Clipboard Clear</h3>
           <p class="feature-text">
-            Copying credentials without leaking to third-party clipboard monitors, cloud syncs, or system history buffers.
+            Copied passwords and TOTP codes schedule a background clear after 30 seconds, removing the value only if the clipboard still contains it.
           </p>
           <ul class="feature-list">
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Sets Windows <code>ClipboardViewerIgnore</code> / <code>ExcludeClipboardContentFromMonitorProcessing</code></li>
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> macOS <code>org.nspasteboard.ConcealedType</code> isolation</li>
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Hard 30-second background eraser wiping clipboard automatically</li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Windows clipboard history exclusion where supported</li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> macOS concealed pasteboard type</li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Linux uses <code>wl-copy</code>, <code>xclip</code>, or <code>xsel</code>; hints depend on the tool</li>
           </ul>
         </div>
 
-        <!-- Feature 4 -->
         <div class="feature-card cyan">
           <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
           </div>
-          <h3 class="feature-title">SQLite WAL & Blind Indexing</h3>
+          <h3 class="feature-title">SQLite WAL + Blind Indexing</h3>
           <p class="feature-text">
-            High performance transactional storage with row-level encryption and zero-knowledge name querying.
+            Embedded SQLite with Write-Ahead Logging stores encrypted row fields and a deterministic HMAC blind index for exact-name updates and lookups.
           </p>
           <ul class="feature-list">
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Write-Ahead Logging (WAL) ensures atomic crash resilience</li>
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> HMAC-SHA256 Blind Indexing enables instant O(1) searches</li>
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Row-level AEAD: only decrypted when individually queried</li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> <code>PRAGMA journal_mode=WAL</code>, <code>synchronous=NORMAL</code>, <code>foreign_keys=ON</code></li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Blind index key derived via HKDF-SHA256 from the vault key</li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Category, favorite flag, timestamps, and blind indexes remain visible metadata</li>
           </ul>
         </div>
 
-        <!-- Feature 5 -->
         <div class="feature-card purple">
           <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
           </div>
-          <h3 class="feature-title">RFC 6238 TOTP 2FA Engine</h3>
+          <h3 class="feature-title">RFC 6238 TOTP Codes</h3>
           <p class="feature-text">
-            Ditch standalone authenticator apps. SCM generates real-time TOTP tokens directly in your CLI or desktop window.
+            Store Base32 seeds or <code>otpauth://</code> URIs and generate time-based codes locally in the desktop UI, CLI, or Server Mode API.
           </p>
           <ul class="feature-list">
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Compatible with Google Authenticator, Authy, and Duo</li>
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> QR code camera scanning and <code>otpauth://</code> URI ingestion</li>
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Encrypted TOTP secret storage with row-level AEAD protection</li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> 6-digit, 30-second, SHA-1 defaults with live countdown</li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> CLI <code>scm totp NAME --clip</code> and desktop click-to-copy</li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> No camera QR scanning; TOTP secrets live in the encrypted payload</li>
           </ul>
         </div>
 
-        <!-- Feature 6 -->
         <div class="feature-card">
           <div class="feature-icon-wrapper">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
           </div>
-          <h3 class="feature-title">Tamper-Proof Audit Trail</h3>
+          <h3 class="feature-title">Audit Log &amp; Exponential Lockout</h3>
           <p class="feature-text">
-            Every authentication event, secret access, export, and failed password attempt is logged into a structured, verifiable trail.
+            Authentication, secret operations, exports, and server device events are written as redacted JSONL. Three failed master-password attempts start exponential backoff.
           </p>
           <ul class="feature-list">
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Redacts sensitive attributes automatically before writing to disk</li>
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Exponential lockout timer defends against brute-force attacks</li>
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Standalone, non-cloud JSONL audit trail with monotonic ordering</li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Sensitive keys redacted before writing</li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Lockout starts at 30 seconds and caps at 900 seconds</li>
+            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Append-only by convention; not tamper-evident against host access</li>
           </ul>
         </div>
       </div>
     </div>
   </section>
 
+  <!-- Documentation Section -->
+  <section id="docs" class="section">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-tag">Documentation by Audience</div>
+        <h2 class="section-title">Find the Right Guide Fast</h2>
+        <p class="section-desc">
+          The documentation is split by audience: installation, everyday use, server operations, security review, troubleshooting, and technical references.
+        </p>
+      </div>
+
+      <div class="features-grid">
+        <a class="feature-card link-card" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/getting-started.md" target="_blank" rel="noopener">
+          <div class="feature-icon-wrapper">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+          </div>
+          <h3 class="feature-title">Getting Started</h3>
+          <p class="feature-text">Requirements, source install, first vault setup, launching desktop or CLI, and where files live.</p>
+        </a>
+
+        <a class="feature-card link-card cyan" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/user-guide.md" target="_blank" rel="noopener">
+          <div class="feature-icon-wrapper">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </div>
+          <h3 class="feature-title">User Guide</h3>
+          <p class="feature-text">Desktop surfaces, CLI workflows, TOTP, password health, HIBP, backups, lockout, wipe, and migration.</p>
+        </a>
+
+        <a class="feature-card link-card purple" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/server-guide.md" target="_blank" rel="noopener">
+          <div class="feature-icon-wrapper">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/></svg>
+          </div>
+          <h3 class="feature-title">Server Guide</h3>
+          <p class="feature-text">Run Server Mode natively (no Docker) or with Docker Compose, reverse proxies, logs, and backups.</p>
+        </a>
+
+        <a class="feature-card link-card cyan" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/device-registration.md" target="_blank" rel="noopener">
+          <div class="feature-icon-wrapper">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+          </div>
+          <h3 class="feature-title">Device Registration Guide</h3>
+          <p class="feature-text">Step-by-step web browser and desktop client enrollment, fingerprint verification, approval, and revocation.</p>
+        </a>
+
+        <a class="feature-card link-card" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/security.md" target="_blank" rel="noopener">
+          <div class="feature-icon-wrapper">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <h3 class="feature-title">Security Model</h3>
+          <p class="feature-text">Active cryptography, storage format, memory and clipboard handling, server defenses, threat model, and limitations.</p>
+        </a>
+
+        <a class="feature-card link-card cyan" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/troubleshooting.md" target="_blank" rel="noopener">
+          <div class="feature-icon-wrapper">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </div>
+          <h3 class="feature-title">Troubleshooting</h3>
+          <p class="feature-text">Common setup, login, enrollment, Docker, reverse-proxy, lockout, migration, and recovery problems.</p>
+        </a>
+
+        <a class="feature-card link-card purple" href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/reference/server-api.md" target="_blank" rel="noopener">
+          <div class="feature-icon-wrapper">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          </div>
+          <h3 class="feature-title">CLI &amp; Server API Reference</h3>
+          <p class="feature-text">Every modern CLI command and option, desktop launch flags, HTTP routes, headers, status codes, and payload encryption format.</p>
+        </a>
+      </div>
+    </div>
+  </section>
+
   <!-- Interactive Quickstart & CLI Guide -->
-  <section id="quickstart" class="section">
+  <section id="quickstart" class="section section-alt">
     <div class="container">
       <div class="section-header">
         <div class="section-tag">Quickstart Guide</div>
-        <h2 class="section-title">Get Up and Running in Seconds</h2>
+        <h2 class="section-title">Start in a Few Minutes</h2>
         <p class="section-desc">
-          Install SCM as a single standalone binary or through Python pip. No cloud accounts, no subscription keys, no network connection required.
+          Requires Python 3.9+ and pip. Docker is optional and only needed for containerized Server Mode. No cloud account or subscription is required.
         </p>
       </div>
 
       <div class="quickstart-box">
         <div class="os-tabs">
           <button class="os-tab active" data-os="os-windows" onclick="switchOsTab('os-windows')">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/></svg>
             Windows (PowerShell)
           </button>
           <button class="os-tab" data-os="os-macos" onclick="switchOsTab('os-macos')">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 4.1c.62-.75 1.04-1.8 1.01-2.85-.9.04-1.99.6-2.61 1.34-.55.63-.99 1.68-.86 2.7 1 .08 1.92-.5 2.46-1.19z"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 4.1c.62-.75 1.04-1.8 1.01-2.85-.9.04-1.99.6-2.61 1.34-.55.63-.99 1.68-.86 2.7 1 .08 1.92-.5 2.46-1.19z"/></svg>
             macOS (Zsh)
           </button>
           <button class="os-tab" data-os="os-linux" onclick="switchOsTab('os-linux')">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12.001 2c-4.418 0-8 3.582-8 8 0 2.784 1.428 5.234 3.597 6.666v1.441a1 1 0 0 0 .5.866l3.5 2.02a1 1 0 0 0 .806 0l3.5-2.02a1 1 0 0 0 .5-.866v-1.441c2.169-1.432 3.597-3.882 3.597-6.666 0-4.418-3.582-8-8-8z"/></svg>
-            Linux / Arch / Debian
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.001 2c-4.418 0-8 3.582-8 8 0 2.784 1.428 5.234 3.597 6.666v1.441a1 1 0 0 0 .5.866l3.5 2.02a1 1 0 0 0 .806 0l3.5-2.02a1 1 0 0 0 .5-.866v-1.441c2.169-1.432 3.597-3.882 3.597-6.666 0-4.418-3.582-8-8-8z"/></svg>
+            Linux
           </button>
         </div>
 
         <div id="os-windows" class="os-tab-content active">
-          <p style="color: var(--text-muted); font-size: 0.9rem;">1. Clone the repository and install requirements in your virtual environment:</p>
+          <p style="color: var(--text-muted); font-size: 0.9rem;">1. Clone the repository, create a virtual environment, and install runtime dependencies:</p>
           <div class="code-snippet">
-            <code>git clone https://github.com/abhishekraha/SimpleCredentialManager.git<br>cd SimpleCredentialManager<br>pip install -r requirements.txt</code>
-            <button class="copy-btn" onclick="copyCode(this, 'git clone https://github.com/abhishekraha/SimpleCredentialManager.git\ncd SimpleCredentialManager\npip install -r requirements.txt')">Copy</button>
+            <code>git clone https://github.com/abhishekraha/SimpleCredentialManager.git<br>cd SimpleCredentialManager<br>python -m venv .venv<br>.\.venv\Scripts\Activate.ps1<br>python -m pip install -r requirements.txt</code>
+            <button class="copy-btn" onclick="copyCode(this, 'git clone https://github.com/abhishekraha/SimpleCredentialManager.git\ncd SimpleCredentialManager\npython -m venv .venv\n.\\.venv\\Scripts\\Activate.ps1\npython -m pip install -r requirements.txt')">Copy</button>
           </div>
 
           <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 1.25rem;">2. Launch the Modern UI or CLI:</p>
           <div class="code-snippet">
-            <code># Launch Desktop UI (Modern PySide6 interface by default)<br>python SimpleCredentialManagerUi.py<br><br># Or launch Modern CLI<br>python SimpleCredentialManagerCli.py</code>
+            <code># Modern PySide6 desktop UI<br>python SimpleCredentialManagerUi.py<br><br># Modern CLI<br>python SimpleCredentialManagerCli.py list</code>
             <button class="copy-btn" onclick="copyCode(this, 'python SimpleCredentialManagerUi.py')">Copy</button>
           </div>
         </div>
 
         <div id="os-macos" class="os-tab-content">
-          <p style="color: var(--text-muted); font-size: 0.9rem;">1. Install dependencies via Homebrew and pip:</p>
+          <p style="color: var(--text-muted); font-size: 0.9rem;">1. Clone the repository, create a virtual environment, and install runtime dependencies:</p>
           <div class="code-snippet">
-            <code>brew install python@3.12<br>git clone https://github.com/abhishekraha/SimpleCredentialManager.git<br>cd SimpleCredentialManager && python3 -m venv .venv && source .venv/bin/activate<br>pip install -r requirements.txt</code>
-            <button class="copy-btn" onclick="copyCode(this, 'git clone https://github.com/abhishekraha/SimpleCredentialManager.git\ncd SimpleCredentialManager && python3 -m venv .venv && source .venv/bin/activate\npip install -r requirements.txt')">Copy</button>
+            <code>git clone https://github.com/abhishekraha/SimpleCredentialManager.git<br>cd SimpleCredentialManager<br>python3 -m venv .venv &amp;&amp; source .venv/bin/activate<br>python3 -m pip install -r requirements.txt</code>
+            <button class="copy-btn" onclick="copyCode(this, 'git clone https://github.com/abhishekraha/SimpleCredentialManager.git\ncd SimpleCredentialManager\npython3 -m venv .venv && source .venv/bin/activate\npython3 -m pip install -r requirements.txt')">Copy</button>
           </div>
 
-          <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 1.25rem;">2. Run Modern UI or CLI:</p>
+          <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 1.25rem;">2. Run the Modern UI or CLI:</p>
           <div class="code-snippet">
-            <code>python3 SimpleCredentialManagerUi.py   # Modern PySide6 UI<br>python3 SimpleCredentialManagerCli.py  # Interactive CLI</code>
+            <code>python3 SimpleCredentialManagerUi.py   # Modern PySide6 UI<br>python3 SimpleCredentialManagerCli.py list   # Modern CLI</code>
             <button class="copy-btn" onclick="copyCode(this, 'python3 SimpleCredentialManagerUi.py')">Copy</button>
           </div>
         </div>
 
         <div id="os-linux" class="os-tab-content">
-          <p style="color: var(--text-muted); font-size: 0.9rem;">1. Setup in standard Linux terminal (Wayland and X11 supported):</p>
+          <p style="color: var(--text-muted); font-size: 0.9rem;">1. Install optional Tk/clipboard tools for your desktop session, then install Python dependencies:</p>
           <div class="code-snippet">
-            <code>sudo apt install python3-tk xclip   # On Ubuntu/Debian<br>git clone https://github.com/abhishekraha/SimpleCredentialManager.git<br>cd SimpleCredentialManager && pip install -r requirements.txt</code>
-            <button class="copy-btn" onclick="copyCode(this, 'sudo apt install python3-tk xclip\ngit clone https://github.com/abhishekraha/SimpleCredentialManager.git\ncd SimpleCredentialManager && pip install -r requirements.txt')">Copy</button>
+            <code>sudo apt install python3-tk xclip   # Debian/Ubuntu; use wl-clipboard on Wayland<br>git clone https://github.com/abhishekraha/SimpleCredentialManager.git<br>cd SimpleCredentialManager<br>python3 -m venv .venv &amp;&amp; source .venv/bin/activate<br>python3 -m pip install -r requirements.txt</code>
+            <button class="copy-btn" onclick="copyCode(this, 'sudo apt install python3-tk xclip\ngit clone https://github.com/abhishekraha/SimpleCredentialManager.git\ncd SimpleCredentialManager\npython3 -m venv .venv && source .venv/bin/activate\npython3 -m pip install -r requirements.txt')">Copy</button>
           </div>
 
-          <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 1.25rem;">2. Run Modern UI or CLI:</p>
+          <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 1.25rem;">2. Run the Modern UI or CLI:</p>
           <div class="code-snippet">
-            <code>python3 SimpleCredentialManagerUi.py   # Modern PySide6 UI<br>python3 SimpleCredentialManagerCli.py  # Interactive CLI</code>
+            <code>python3 SimpleCredentialManagerUi.py   # Modern PySide6 UI<br>python3 SimpleCredentialManagerCli.py list   # Modern CLI</code>
             <button class="copy-btn" onclick="copyCode(this, 'python3 SimpleCredentialManagerUi.py')">Copy</button>
           </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Dedicated Device Registration Section -->
+  <section id="device-registration" class="section">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-tag">Server Mode Onboarding</div>
+        <h2 class="section-title">Device Registration Made Simple</h2>
+        <p class="section-desc">
+          Every browser or desktop client connecting to Server Mode must be enrolled and approved on the server host before it can reach the master-password unlock screen. No restart is needed after approving.
+        </p>
+      </div>
+
+      <div class="arch-grid">
+        <div class="arch-info">
+          <h3>Four-Step Enrollment Flow</h3>
+          <div class="arch-steps">
+            <div class="arch-step-item">
+              <div class="step-num">1</div>
+              <div class="step-content">
+                <h4>Initialize Vault &amp; Start Server</h4>
+                <p>On the server host, run <code>python SimpleCredentialManagerCli.py list</code> once to create your master password (prevents <code>503 Vault is not initialized</code>), then start Server Mode directly with <code>./scripts/launchers/SimpleCredentialManagerServer.sh</code> (or <code>.bat</code>) or Docker Compose.</p>
+              </div>
+            </div>
+
+            <div class="arch-step-item">
+              <div class="step-num">2</div>
+              <div class="step-content">
+                <h4>Copy the Enrollment Secret</h4>
+                <p>Grab the active enrollment token from the server startup banner, or run <code>scm server devices token --show</code>. Rotate it anytime with <code>--rotate</code> after onboarding; approved devices stay connected.</p>
+              </div>
+            </div>
+
+            <div class="arch-step-item">
+              <div class="step-num">3</div>
+              <div class="step-content">
+                <h4>Enroll Your Browser or Desktop Client</h4>
+                <p><strong>Browser:</strong> open <code>http://server.example.com:8080/</code> (or <code>/enroll?secret=&lt;token&gt;</code>), name your device, and keep the tab open.<br><strong>Desktop:</strong> run <code>python SimpleCredentialManagerUi.py --remote https://server.example.com</code> (or tray &rarr; <em>Switch Backend...</em>), paste the token or full URL, and name your device.</p>
+              </div>
+            </div>
+
+            <div class="arch-step-item">
+              <div class="step-num">4</div>
+              <div class="step-content">
+                <h4>Verify Fingerprint &amp; Approve</h4>
+                <p>Compare the fingerprint shown on your client with <code>scm server devices list</code>, then approve it with <code>scm server devices approve &lt;fingerprint_or_id&gt;</code>. The client auto-detects approval within a few seconds and prompts for your master password.</p>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top: 1.5rem;">
+            <a href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/device-registration.md" target="_blank" rel="noopener" class="btn btn-primary">
+              <span>Read Full Device Registration Guide</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="diagram-card">
+          <div style="font-size: 0.8rem; color: var(--text-dim); margin-bottom: 1rem; font-family: var(--font-mono);">
+            DEVICE MANAGEMENT CHEAT SHEET // NATIVE VS. DOCKER
+          </div>
+          <div class="comparison-table-wrapper">
+            <table class="comparison-table">
+              <thead>
+                <tr>
+                  <th>Action</th>
+                  <th class="highlight-col">Native (No Docker)</th>
+                  <th>Docker Compose</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Start server</strong></td>
+                  <td class="highlight-col"><code>scm server start --host 127.0.0.1 --port 8080</code></td>
+                  <td><code>docker compose -f container/docker-compose.yml up -d --build</code></td>
+                </tr>
+                <tr>
+                  <td><strong>Init vault</strong></td>
+                  <td class="highlight-col"><code>scm list</code></td>
+                  <td><code>docker compose -f container/docker-compose.yml exec scm scm list</code></td>
+                </tr>
+                <tr>
+                  <td><strong>Show secret</strong></td>
+                  <td class="highlight-col"><code>scm server devices token --show</code></td>
+                  <td><code>docker compose -f container/docker-compose.yml exec scm scm server devices token --show</code></td>
+                </tr>
+                <tr>
+                  <td><strong>List devices</strong></td>
+                  <td class="highlight-col"><code>scm server devices list</code></td>
+                  <td><code>docker compose -f container/docker-compose.yml exec scm scm server devices list</code></td>
+                </tr>
+                <tr>
+                  <td><strong>Approve</strong></td>
+                  <td class="highlight-col"><code>scm server devices approve &lt;id_or_fp&gt;</code></td>
+                  <td><code>docker compose -f container/docker-compose.yml exec scm scm server devices approve &lt;id_or_fp&gt;</code></td>
+                </tr>
+                <tr>
+                  <td><strong>Revoke</strong></td>
+                  <td class="highlight-col"><code>scm server devices revoke &lt;id_or_fp&gt;</code></td>
+                  <td><code>docker compose -f container/docker-compose.yml exec scm scm server devices revoke &lt;id_or_fp&gt;</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 1rem;">
+            If <code>scm</code> is not on your <code>PATH</code>, use <code>python SimpleCredentialManagerCli.py</code>. Unapproved or revoked clients receive <code>404 {"detail":"Service unavailable"}</code> on protected endpoints by design.
+          </p>
         </div>
       </div>
     </div>
@@ -574,9 +746,9 @@
     <div class="container">
       <div class="section-header">
         <div class="section-tag">System Architecture</div>
-        <h2 class="section-title">Two-Tier Envelope Cryptography</h2>
+        <h2 class="section-title">Active Vault Cryptography</h2>
         <p class="section-desc">
-          How SCM protects your credentials through cryptographic isolation between Master Passwords and Data Encryption Keys.
+          The implemented v4 model uses Scrypt split-material derivation, Fernet row encryption, and SQLite WAL with HMAC blind indexing. Experimental Argon2id and envelope helpers exist in the codebase but are not wired into the active vault path.
         </p>
       </div>
 
@@ -584,31 +756,31 @@
         <div class="arch-info">
           <h3>Cryptographic Lifecycle</h3>
           <p style="color: var(--text-muted);">
-            Traditional vaults derive an encryption key straight from your master password and encrypt the entire file. SCM decouples key verification from data decryption using an Envelope Model:
+            Authentication verifies the master password and derives the vault encryption key in one Scrypt pass. The same derived key protects every encrypted row field.
           </p>
 
           <div class="arch-steps">
             <div class="arch-step-item">
               <div class="step-num">1</div>
               <div class="step-content">
-                <h4>Master Password &rarr; Argon2id KDF</h4>
-                <p>Computes a 256-bit Key Encryption Key (KEK) using 64MB memory cost factor, completely neutralizing brute-force hardware.</p>
+                <h4>Master Password &rarr; Scrypt Split Material</h4>
+                <p>Scrypt with a 16-byte salt, <code>N=16384</code>, <code>r=8</code>, <code>p=1</code> produces 64 bytes. The first 32 bytes are stored base64url-encoded as the password verifier; the last 32 bytes become the Fernet vault key.</p>
               </div>
             </div>
 
             <div class="arch-step-item">
               <div class="step-num">2</div>
               <div class="step-content">
-                <h4>Encrypted DEK Unwrap</h4>
-                <p>The KEK decrypts the randomized Data Encryption Key (DEK). If the master password is modified, only the DEK envelope is re-encrypted in 1ms.</p>
+                <h4>Fernet Row Encryption</h4>
+                <p>Name, username, and a JSON payload (password, URL, comments, TOTP secret, tags) are encrypted per row with Fernet: AES-128-CBC plus HMAC-SHA256. Category, favorite flag, timestamps, and blind index are visible metadata.</p>
               </div>
             </div>
 
             <div class="arch-step-item">
               <div class="step-num">3</div>
               <div class="step-content">
-                <h4>Row-Level SQLite AEAD</h4>
-                <p>Each secret payload is independently encrypted with a unique 96-bit AES-GCM IV and verified with HMAC blind indexing.</p>
+                <h4>SQLite WAL &amp; HMAC Blind Index</h4>
+                <p><code>vault_meta</code> and <code>secrets</code> live in <code>vault.scmdb</code> with WAL enabled. Blind indexes use HMAC-SHA256 over the normalized name with a key derived from the vault key via HKDF-SHA256. The full decrypted vault is loaded on unlock.</p>
               </div>
             </div>
           </div>
@@ -616,53 +788,53 @@
 
         <div class="diagram-card">
           <div style="font-size: 0.8rem; color: var(--text-dim); margin-bottom: 0.75rem; font-family: var(--font-mono);">
-            DATA FLOW // ENVELOPE ENCRYPTION ARCHITECTURE
+            DATA FLOW // ACTIVE v4 VAULT CRYPTOGRAPHY
           </div>
           <pre class="diagram-pre">
-+──────────────────────────────────────────────────────────+
-│                 USER MASTER PASSWORD                     │
-+──────────────────────────────────────────────────────────+
-                             │
-                             ▼
-  [ Argon2id KDF ] (Salt: 16B, m=64MB, t=3 iterations)
-                             │
-            ┌────────────────┴────────────────┐
-            ▼                                 ▼
-   [ Password Verifier ]              [ Key Encryption Key ]
-  (hmac.compare_digest)                       (KEK)
-            │                                 │
-     (Auth Approved)                          ▼
-            │                   [ Decrypt DEK Envelope ]
-            │                    AES-256-GCM authenticated
-            │                                 │
-            └───────────────┬─────────────────┘
-                            ▼
-              [ Data Encryption Key (DEK) ]
-                (In-Memory SecureBuffer)
-                            │
-       ┌────────────────────┼────────────────────┐
-       ▼                    ▼                    ▼
-[ Blind Index ]     [ Row-Level Enc ]    [ RFC 6238 TOTP ]
-HMAC-SHA256(Name)     AES-256-GCM(Payload)  Decrypted in RAM
-       │                    │                    │
-       ▼                    ▼                    ▼
-+──────────────────────────────────────────────────────────+
-│             SQLITE WAL ENGINE (~/vault.scmdb)            │
-+──────────────────────────────────────────────────────────+
++--------------------------------------------------------+
+|                   USER MASTER PASSWORD                 |
++--------------------------------------------------------+
+                           |
+                           v
+     Scrypt (N=16384, r=8, p=1, 16-byte random salt)
+                           |
+        +------------------+------------------+
+        |                                     |
+        v                                     v
+  first 32 bytes                        last 32 bytes
+  base64url verifier                    Fernet vault key
+  (.metadata)                           (process memory only)
+        |                                     |
+        v                                     +---------------------------+
+  verifier check via                                              |
+  hmac.compare_digest                                             v
+        |                                    HMAC-SHA256 blind index
+        v                                    name.strip().lower()
+  unlock or reject                         key derived via HKDF-SHA256
+                                              |
+                                              v
+                        +-----------------------------------------------+
+                        |        SQLite WAL: vault.scmdb                |
+                        |  secrets row fields:                          |
+                        |    name_encrypted      (Fernet)               |
+                        |    username_encrypted  (Fernet)               |
+                        |    payload_encrypted   (Fernet JSON)          |
+                        |    category / is_favorite / timestamps        |
+                        +-----------------------------------------------+
           </pre>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Security Comparison Table -->
+  <!-- Security Properties Table -->
   <section id="security" class="section">
     <div class="container">
       <div class="section-header">
-        <div class="section-tag">Feature Matrix</div>
-        <h2 class="section-title">How SCM Compares</h2>
+        <div class="section-tag">Security Model</div>
+        <h2 class="section-title">What Protects What</h2>
         <p class="section-desc">
-          Compare SCM against traditional browser storage and commercial cloud password managers.
+          Compare the local vault, self-hosted Server Mode, and the remote desktop client. The Security Model guide covers threat modeling and limitations in detail.
         </p>
       </div>
 
@@ -670,58 +842,68 @@ HMAC-SHA256(Name)     AES-256-GCM(Payload)  Decrypted in RAM
         <table class="comparison-table">
           <thead>
             <tr>
-              <th>Security Vector</th>
-              <th class="highlight-col">Simple Credential Manager (SCM)</th>
-              <th>Commercial Cloud Vaults</th>
-              <th>Browser Password Storage</th>
+              <th>Property</th>
+              <th class="highlight-col">Local Desktop &amp; CLI</th>
+              <th>Self-Hosted Server Mode</th>
+              <th>Remote Desktop Client</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><strong>Storage Topology</strong></td>
-              <td class="highlight-col"><span class="txt-green">100% Local / Zero-Cloud</span></td>
-              <td>Remote AWS / Azure Cloud Sync</td>
-              <td>Local Browser Profile / Vendor Cloud</td>
+              <td><strong>Vault storage</strong></td>
+              <td class="highlight-col">Local <code>vault.scmdb</code> + active <code>.metadata</code></td>
+              <td>Server-side <code>vault.scmdb</code> + active <code>.metadata</code></td>
+              <td>No cached secrets on disk; <code>remote_client.json</code> stores enrollment config only</td>
             </tr>
             <tr>
-              <td><strong>KDF Algorithm</strong></td>
-              <td class="highlight-col"><span class="txt-green">Argon2id / Scrypt 64-byte Split</span></td>
-              <td>PBKDF2-HMAC (Vulnerable to GPU)</td>
-              <td>OS Keychain / DPAPI</td>
+              <td><strong>Key derivation</strong></td>
+              <td class="highlight-col">Scrypt 64-byte split (verifier + vault key)</td>
+              <td>Same server-side Scrypt split</td>
+              <td>Master password sent to server inside encrypted request payload</td>
             </tr>
             <tr>
-              <td><strong>Envelope Encryption</strong></td>
-              <td class="highlight-col"><span class="txt-green">Two-Tier KEK / DEK</span></td>
-              <td>Single-Tier Full DB Key</td>
-              <td>None</td>
+              <td><strong>Row encryption</strong></td>
+              <td class="highlight-col">Fernet (AES-128-CBC + HMAC-SHA256)</td>
+              <td>Same server-side row encryption</td>
+              <td>Server-side encryption; responses are normal JSON</td>
             </tr>
             <tr>
-              <td><strong>Memory Zeroing</strong></td>
-              <td class="highlight-col"><span class="txt-green">SecureBuffer (Explicit RAM Zeroing)</span></td>
-              <td>Garbage Collector Dependent</td>
-              <td>Plaintext RAM strings</td>
+              <td><strong>Network transport</strong></td>
+              <td class="highlight-col">No vault network calls; optional release check / HIBP audit</td>
+              <td>Use HTTPS/TLS; clients may encrypt request bodies with AES-256-GCM</td>
+              <td>Use HTTPS/TLS; client encrypts POST/PUT bodies when a device token is present</td>
             </tr>
             <tr>
-              <td><strong>Clipboard Guard</strong></td>
-              <td class="highlight-col"><span class="txt-green">OS Privacy Flags + 30s Auto-Erase</span></td>
-              <td>Basic Timer (No privacy flags)</td>
-              <td>Unprotected Clipboard</td>
+              <td><strong>Device access</strong></td>
+              <td class="highlight-col">Local OS account and file permissions</td>
+              <td>Enrollment secret + pending record + local host approval; <code>404 Service unavailable</code> for unapproved devices</td>
+              <td>Device must be enrolled and approved; stores one-time device token</td>
             </tr>
             <tr>
-              <td><strong>Dual CLI / UI Support</strong></td>
-              <td class="highlight-col"><span class="txt-green">Rich Interactive CLI + Desktop UI</span></td>
-              <td>GUI Only (CLI via slow wrapper)</td>
-              <td>Browser UI Only</td>
+              <td><strong>Idle / session handling</strong></td>
+              <td class="highlight-col">Modern desktop window locks after 60 seconds of inactivity</td>
+              <td>60-second session expiry checked on validation; vault locks when no sessions remain; explicit lock is immediate</td>
+              <td>Follows server session expiry; local desktop idle timer also applies</td>
             </tr>
             <tr>
-              <td><strong>Telemetry & Analytics</strong></td>
-              <td class="highlight-col"><span class="txt-green">Absolute Zero Telemetry</span></td>
-              <td>Usage Tracking & Third-party SDKs</td>
-              <td>Full Vendor Telemetry</td>
+              <td><strong>Clipboard</strong></td>
+              <td class="highlight-col">30-second auto-clear if unchanged; platform privacy hints where supported</td>
+              <td>Browser clipboard behavior applies to web UI</td>
+              <td>Local desktop clipboard auto-clear applies</td>
+            </tr>
+            <tr>
+              <td><strong>Audit trail</strong></td>
+              <td class="highlight-col">Redacted JSONL audit log in config directory</td>
+              <td>Same JSONL audit log plus warning-level device rejection logs</td>
+              <td>Events recorded on the server</td>
             </tr>
           </tbody>
         </table>
       </div>
+
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 1.5rem;">
+        <strong>Known limits:</strong> while unlocked, decrypted secrets are held in Python process memory and Python string copies cannot be guaranteed to be zeroized. The audit log is not cryptographically tamper-evident. <code>/healthz</code>, <code>/docs</code>, and <code>/openapi.json</code> are reachable without a device token unless blocked at the proxy. See the Security Model for the full list.
+      </p>
     </div>
   </section>
 
@@ -735,42 +917,42 @@ HMAC-SHA256(Name)     AES-256-GCM(Payload)  Decrypted in RAM
             Simple Credential Manager
           </h4>
           <p class="footer-desc">
-            Sovereign, open-source credential manager engineered for developers who value security, speed, and absolute local privacy.
+            Open-source, local-first credential manager with desktop, CLI, remote desktop, and self-hosted server modes. Licensed under MIT.
           </p>
           <a href="https://abhishekraha.github.io/AbhishekRaha" target="_blank" rel="noopener" class="author-badge">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-            <span>Engineered with precision by <strong>Abhishek Raha</strong></span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+            <span>Created by <strong>Abhishek Raha</strong></span>
           </a>
         </div>
 
         <div class="footer-col">
-          <h5>Vault Architecture</h5>
+          <h5>Documentation</h5>
           <ul>
-            <li><a href="#features">Argon2id KDF</a></li>
-            <li><a href="#features">Two-Tier Envelope</a></li>
-            <li><a href="#features">SecureBuffer Zeroing</a></li>
-            <li><a href="#features">SQLite WAL Engine</a></li>
-            <li><a href="https://github.com/abhishekraha/SimpleCredentialManager/blob/main/docs/MIGRATION_V2_TO_V3.md" target="_blank" rel="noopener">v2 &rarr; v3 Migration</a></li>
+            <li><a href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/README.md" target="_blank" rel="noopener">Documentation Portal</a></li>
+            <li><a href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/getting-started.md" target="_blank" rel="noopener">Getting Started</a></li>
+            <li><a href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/user-guide.md" target="_blank" rel="noopener">User Guide</a></li>
+            <li><a href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/server-guide.md" target="_blank" rel="noopener">Server Guide</a></li>
+            <li><a href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/device-registration.md" target="_blank" rel="noopener">Device Registration Guide</a></li>
           </ul>
         </div>
 
         <div class="footer-col">
-          <h5>Capabilities</h5>
+          <h5>References</h5>
           <ul>
-            <li><a href="#features">RFC 6238 TOTP 2FA</a></li>
-            <li><a href="#features">HaveIBeenPwned Audit</a></li>
-            <li><a href="#features">Blind Indexing</a></li>
-            <li><a href="#quickstart">Interactive CLI</a></li>
+            <li><a href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/security.md" target="_blank" rel="noopener">Security Model</a></li>
+            <li><a href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/troubleshooting.md" target="_blank" rel="noopener">Troubleshooting</a></li>
+            <li><a href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/reference/cli.md" target="_blank" rel="noopener">CLI Reference</a></li>
+            <li><a href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/docs/reference/server-api.md" target="_blank" rel="noopener">Server API Reference</a></li>
           </ul>
         </div>
 
         <div class="footer-col">
-          <h5>Open Source</h5>
+          <h5>Project</h5>
           <ul>
             <li><a href="https://github.com/abhishekraha/SimpleCredentialManager" target="_blank" rel="noopener">GitHub Repository</a></li>
             <li><a href="https://github.com/abhishekraha/SimpleCredentialManager/releases" target="_blank" rel="noopener">Release Downloads</a></li>
+            <li><a href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a></li>
             <li><a href="https://github.com/abhishekraha/SimpleCredentialManager/issues" target="_blank" rel="noopener">Issue Tracker</a></li>
-            <li><a href="https://abhishekraha.github.io/AbhishekRaha" target="_blank" rel="noopener">Author Portfolio</a></li>
           </ul>
         </div>
       </div>
@@ -780,14 +962,14 @@ HMAC-SHA256(Name)     AES-256-GCM(Payload)  Decrypted in RAM
           &copy; 2026 Simple Credential Manager (SCM). Released under the MIT License.
         </div>
         <div class="footer-badges">
-          <a href="https://github.com/abhishekraha/SimpleCredentialManager/blob/main/LICENSE" target="_blank" rel="noopener">
+          <a href="https://github.com/abhishekraha/SimpleCredentialManager/blob/master/LICENSE" target="_blank" rel="noopener">
             <img src="https://img.shields.io/badge/License-MIT-emerald?style=flat-square&color=10b981" alt="MIT License">
           </a>
           <a href="https://github.com/abhishekraha/SimpleCredentialManager" target="_blank" rel="noopener">
-            <img src="https://img.shields.io/badge/Python-3.12+-06b6d4?style=flat-square" alt="Python 3.12+">
+            <img src="https://img.shields.io/badge/Python-3.9%2B-06b6d4?style=flat-square" alt="Python 3.9+">
           </a>
           <a href="https://github.com/abhishekraha/SimpleCredentialManager" target="_blank" rel="noopener">
-            <img src="https://img.shields.io/badge/Storage-Zero--Cloud-34d399?style=flat-square" alt="Zero Cloud">
+            <img src="https://img.shields.io/badge/Storage-Local%20%2F%20Self--Hosted-34d399?style=flat-square" alt="Local or Self-Hosted">
           </a>
         </div>
       </div>
@@ -799,30 +981,27 @@ HMAC-SHA256(Name)     AES-256-GCM(Payload)  Decrypted in RAM
     <div class="tech-modal-backdrop" data-close-modal></div>
     <div class="tech-modal-container">
       <div class="tech-modal-card">
-        <!-- Modal Top Bar -->
         <div class="tech-modal-header">
           <div class="tech-modal-tagline">
             <span class="modal-status-dot"></span>
-            <span id="modalSpecCategory" class="modal-spec-category">CRYPTOGRAPHIC SPECIFICATION</span>
+            <span id="modalSpecCategory" class="modal-spec-category">IMPLEMENTATION DETAIL</span>
           </div>
           <button type="button" class="tech-modal-close" data-close-modal aria-label="Close dialog">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
             </svg>
           </button>
         </div>
 
-        <!-- Main Title & Badge Display -->
         <div class="tech-modal-hero">
           <div id="modalIcon" class="modal-icon-badge"></div>
           <div>
             <h3 id="modalTitle" class="modal-title">Specification</h3>
-            <p id="modalSubtitle" class="modal-subtitle">Technical Deep Dive & Cryptographic Assurance</p>
+            <p id="modalSubtitle" class="modal-subtitle">Technical details from the current codebase</p>
           </div>
         </div>
 
-        <!-- Three Core Pillars (What, Why, How) -->
         <div class="tech-modal-content">
           <div class="modal-block">
             <div class="modal-block-header">
@@ -835,7 +1014,7 @@ HMAC-SHA256(Name)     AES-256-GCM(Payload)  Decrypted in RAM
           <div class="modal-block">
             <div class="modal-block-header">
               <span class="block-number">02</span>
-              <h4>Why It Matters (Threat Model &amp; Defense)</h4>
+              <h4>Why It Matters</h4>
             </div>
             <p id="modalWhy" class="modal-block-text"></p>
           </div>
@@ -848,7 +1027,7 @@ HMAC-SHA256(Name)     AES-256-GCM(Payload)  Decrypted in RAM
             <p id="modalHow" class="modal-block-text"></p>
             <div id="modalCodeSnippet" class="modal-code-wrapper" style="display: none;">
               <div class="modal-code-header">
-                <span class="modal-code-label">SCM Architecture Blueprint</span>
+                <span class="modal-code-label">Implementation Reference</span>
                 <button type="button" class="copy-btn" id="modalCopyCodeBtn" onclick="copyModalCode()">Copy</button>
               </div>
               <pre><code id="modalCodeText"></code></pre>
@@ -856,16 +1035,15 @@ HMAC-SHA256(Name)     AES-256-GCM(Payload)  Decrypted in RAM
           </div>
         </div>
 
-        <!-- Modal Footer Actions -->
         <div class="tech-modal-footer">
           <div class="modal-footer-nav">
             <button type="button" class="btn btn-outline modal-nav-btn" id="modalPrevBtn" aria-label="Previous tech specification">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
               <span>Prev</span>
             </button>
             <button type="button" class="btn btn-outline modal-nav-btn" id="modalNextBtn" aria-label="Next tech specification">
               <span>Next</span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
             </button>
           </div>
           <button type="button" class="btn btn-secondary" data-close-modal>

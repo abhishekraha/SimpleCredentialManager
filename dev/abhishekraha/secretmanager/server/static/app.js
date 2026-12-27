@@ -526,8 +526,9 @@
   async function checkLockoutState() {
     try {
       const data = await apiFetch('/auth/status');
-      if (data.is_locked_out && data.remaining_seconds > 0) {
-        displayLockoutBanner(data.remaining_seconds);
+      const lockout = data.lockout || data;
+      if (lockout.is_locked_out && lockout.remaining_seconds > 0) {
+        displayLockoutBanner(lockout.remaining_seconds);
       } else {
         if (el.lockoutWarning) el.lockoutWarning.classList.add('hidden');
         if (el.unlockPassword) el.unlockPassword.disabled = false;
@@ -583,8 +584,9 @@
       showToast('Vault unlocked successfully.', 'success');
       showDashboardView();
     } catch (err) {
-      if (err.status === 429 || (err.data && err.data.lockout)) {
-        const rem = (err.data && err.data.remaining_seconds) || 30;
+      const lockout = err.data && err.data.lockout;
+      if (err.status === 429 || (lockout && lockout.is_locked_out)) {
+        const rem = (lockout && lockout.remaining_seconds) || 30;
         displayLockoutBanner(rem);
       } else {
         showToast(err.message || 'Invalid master password.', 'error');
@@ -893,12 +895,14 @@
       if (el.commentsFieldWrapper) el.commentsFieldWrapper.classList.add('hidden');
     }
 
-    // Timestamps
+    // Timestamps (API payloads use created_at/updated_at; keep legacy aliases as fallback)
+    const createdAt = secret.created_at || secret.create_date || '';
+    const updatedAt = secret.updated_at || secret.update_date || '';
     if (el.detailCreatedAt) {
-      el.detailCreatedAt.textContent = formatTimestamp(secret.create_date);
+      el.detailCreatedAt.textContent = formatTimestamp(createdAt);
     }
-    if (secret.update_date && el.detailUpdatedAt && el.detailUpdatedRow) {
-      el.detailUpdatedAt.textContent = formatTimestamp(secret.update_date);
+    if (updatedAt && el.detailUpdatedAt && el.detailUpdatedRow) {
+      el.detailUpdatedAt.textContent = formatTimestamp(updatedAt);
       el.detailUpdatedRow.classList.remove('hidden');
     } else if (el.detailUpdatedRow) {
       el.detailUpdatedRow.classList.add('hidden');

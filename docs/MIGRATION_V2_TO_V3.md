@@ -1,266 +1,241 @@
-# Simple Credential Manager — Migration Guide (v2.0.8 to v3.0.0)
+# Migrating from v2.x to v3.x (SQLite Vault)
 
-This comprehensive guide details the upgrade path, storage evolution, cryptographic transition, and automated migration mechanisms implemented in **Simple Credential Manager (SCM) v3.0.0**.
+This guide explains how Simple Credential Manager (SCM) moves an existing v2.x flat-file vault into the v3.x SQLite vault, what is preserved, how to verify the migration, and how to recover if something goes wrong.
 
-Whether you are an end-user upgrading an existing credential vault or a developer integrating or maintaining SCM components, this document provides the architectural and operational details needed to verify, understand, and troubleshoot the transition.
+> **Audience:** end users upgrading an existing local vault and maintainers troubleshooting migration. For current security details, see the [Security Model](security.md). For setup and normal usage, see [Getting Started](getting-started.md) and the [User Guide](user-guide.md).
 
----
+## 1. What changes in v3
 
-## Table of Contents
+SCM v2.x stored the vault as flat files:
 
-1. [Overview of the v2 to v3 Transition](#1-overview-of-the-v2-to-v3-transition)
-   - [Legacy Flat-File Storage vs. Modern SQLite WAL Format](#legacy-flat-file-storage-vs-modern-sqlite-wal-format)
-   - [Cryptographic Upgrade & Key Derivation Hierarchy](#cryptographic-upgrade--key-derivation-hierarchy)
-   - [Architectural Comparison Matrix](#architectural-comparison-matrix)
-2. [How the Auto-Migration Process Works](#2-how-the-auto-migration-process-works)
-   - [Zero-Configuration Automatic Execution](#zero-configuration-automatic-execution)
-   - [Atomic Transaction Wrapping](#atomic-transaction-wrapping)
-   - [Preservation of Legacy Files (.backup Safeguard)](#preservation-of-legacy-files-backup-safeguard)
-   - [Crash Resilience & Rollback Mechanics](#crash-resilience--rollback-mechanics)
-   - [Migration Flow Diagram](#migration-flow-diagram)
-3. [What is Migrated & Preserved](#3-what-is-migrated--preserved)
-   - [Credential Payload Attributes](#credential-payload-attributes)
-   - [Vault Security & State Metadata](#vault-security--state-metadata)
-4. [Post-Migration Verification & Fallback](#4-post-migration-verification--fallback)
-   - [Verification via Modern Desktop UI (PySide6)](#verification-via-modern-desktop-ui-pyside6)
-   - [Verification via Modern Interactive / Headless CLI (Typer + Rich)](#verification-via-modern-interactive--headless-cli-typer--rich)
-   - [Filesystem Layout Inspection](#filesystem-layout-inspection)
-   - [Manual Rollback & Disaster Recovery Procedure](#manual-rollback--disaster-recovery-procedure)
-5. [Code References & Architecture Links](#5-code-references--architecture-links)
+```text
+~/.simpleCredentialManager/.simpleCredentialManager.secret
+~/.config/.simpleCredentialManager/.simpleCredentialManager.metadata
+```
 
----
+SCM v3.x stores the vault in an embedded SQLite database with row-level encryption:
 
-## 1. Overview of the v2 to v3 Transition
+```text
+~/.simpleCredentialManager/vault.scmdb
+~/.simpleCredentialManager/vault.scmdb-wal
+~/.simpleCredentialManager/vault.scmdb-shm
+```
 
-In versions **v2.0.8 and earlier**, Simple Credential Manager relied on a dual flat-file storage format with whole-file encryption. While lightweight, whole-file serialization suffered from scaling limitations, coarse-grained disk writes, and risk of file corruption during abrupt shutdowns.
+The active metadata file stays at:
 
-**Version 3.0.0** introduces a high-performance, embedded row-level SQLite storage engine with Write-Ahead Logging (WAL) and an enterprise-grade cryptographic envelope architecture.
+```text
+~/.config/.simpleCredentialManager/.simpleCredentialManager.metadata
+```
 
-### Legacy Flat-File Storage vs. Modern SQLite WAL Format
-
-| Aspect | Legacy Storage (v2.0.8) | Modern SQLite WAL Storage (v3.0.0) |
+| Area | v2.x flat-file vault | v3.x SQLite vault |
 |---|---|---|
-| **Primary Data Store** | `~/.simpleCredentialManager/.simpleCredentialManager.secret` | `~/.simpleCredentialManager/vault.scmdb` |
-| **Metadata Store** | `~/.config/.simpleCredentialManager/.simpleCredentialManager.metadata` | Embedded `vault_meta` table in `vault.scmdb` |
-| **Storage Architecture** | Flat JSON serialized file encrypted in a single monolithic blob | Relational SQLite with Write-Ahead Logging (`PRAGMA journal_mode = WAL`) |
-| **Encryption Granularity** | Monolithic: Entire vault file re-encrypted on every single secret save/edit | Row-Level: Each secret name, username, and payload encrypted individually |
-| **Read/Write Complexity** | $O(N)$ memory and disk I/O on every write operation | $O(1)$ indexed reads and atomic row insertions |
-| **Search & Indexing** | Requires decrypting every secret in memory to search or list | Deterministic HMAC-SHA256 Blind Indexing (`idx_secrets_blind`) |
-| **Concurrent Reads** | Subject to file-locking conflicts | SQLite WAL permits non-blocking concurrent readers during writes |
+| Secret storage | Serialized flat file containing the whole vault | SQLite `secrets` table with one row per credential |
+| On-disk encryption | Whole-vault serialization | Fernet encryption per name, username, and payload field |
+| Exact-name lookup index | None | Deterministic HMAC-SHA256 `blind_index` column |
+| Metadata | Flat metadata file | Active metadata file stays; lockout/UI preference are also mirrored into SQLite `vault_meta` when the DB exists |
+| Durability | Rewrite of flat file | SQLite Write-Ahead Logging (`WAL`) |
 
-### Cryptographic Upgrade & Key Derivation Hierarchy
+### What does **not** change
 
-#### 1. Key Derivation Function (KDF)
-- **Legacy (v2.x)**: Used **Scrypt** ($N = 16384, r = 8, p = 1$) to derive a 64-byte split material (32-byte verifier + 32-byte Fernet vault key).
-- **Modern (v3.0.0)**: Upgrades to **Argon2id** (`argon2.low_level.hash_secret_raw`) with memory-hard parameters ($m = 65536\text{ KB} / 64\text{ MB}$, $t = 3\text{ iterations}$, $p = 4\text{ parallel threads}$), delivering superior resistance against ASIC and GPU-accelerated dictionary attacks. Graceful fallback to Scrypt is maintained if `argon2-cffi` is unavailable in the environment.
+Migration does not switch the vault to Argon2id or to a wrapped-DEK envelope. The active v3 vault still uses the v4 authentication path:
 
-#### 2. Two-Tier Envelope Encryption (KEK / DEK Hierarchy)
-- **Legacy (v2.x)**: Directly derived the vault encryption key from the master password. Changing the master password required full vault re-encryption of all secret entries.
-- **Modern (v3.0.0)**: Employs a **Two-Tier Envelope Key Hierarchy**:
-  1. **Master Key ($K_M$)**: Derived from the user's master password via Argon2id (or Scrypt fallback).
-  2. **Key Encryption Key (KEK)**: Derived via `HKDFExpand(SHA256, info=b"scm-envelope-kek-v1", length=32)`.
-  3. **Auth Key**: Derived via `HKDFExpand(SHA256, info=b"scm-envelope-auth-v1", length=32)`.
-  4. **Data Encryption Key (DEK)**: A high-entropy 256-bit random key generated via system CSPRNG (`secrets.token_bytes(32)`), wrapped under the KEK using `AES-256-GCM` with a 96-bit random nonce.
-  5. **Blind Index Key**: Derived from the DEK via `HKDFExpand(SHA256, info=b"scm-blind-index-key-v1", length=32)`.
+- **Scrypt** (`N = 16384`, `r = 8`, `p = 1`) derives 64 bytes from the master password and 16-byte salt.
+- The first 32 bytes are the password verifier (stored base64url-encoded in `.metadata`).
+- The last 32 bytes are the Fernet vault key (kept in process memory while unlocked and zeroed on lock).
+- Secret fields are encrypted with **Fernet** (AES-128-CBC confidentiality plus HMAC-SHA256 authentication), not AES-256-GCM.
+- The blind index key is derived from the vault key with `HKDFExpand(SHA256, info=b"scm-blind-index-key-v1")`, and the index value is `HMAC-SHA256(blind_key, name.strip().lower())`.
 
-> [!TIP]
-> **Sub-Millisecond Master Password Changes**: Because row-level credentials are encrypted under the DEK rather than directly with the user's master password, changing your master password in v3.0.0 re-wraps only the 32-byte DEK envelope inside `vault_meta`. None of your individual credential rows need to be decrypted or re-encrypted on disk.
+The repository contains optional Argon2id and KEK/DEK envelope helper functions, but they are not wired into authentication, migration, or master-password change. Older documents that describe an automatic Argon2id/envelope upgrade during migration are inaccurate.
 
-#### 3. Searchable Blind Indexing
-- Under v3.0.0, secret titles are indexed via deterministic HMAC-SHA256 blind indexes (`compute_blind_index(name, blind_key)`). This enables instant $O(1)$ credential queries by exact name without revealing secret names in plaintext on disk or leaking plaintext prefixes to disk forecasters.
+The service still loads all decrypted secrets into memory on unlock. Search is performed over that in-memory map; the blind index is used for exact-name database updates/lookups, not for lazy decryption.
 
----
+## 2. When migration runs
 
-## 2. How the Auto-Migration Process Works
+Migration is automatic and has no separate command or flag.
 
-Simple Credential Manager v3.0.0 provides a completely seamless, zero-touch upgrade path. Existing v2.x users do not need to export unencrypted CSV files or manually execute command-line conversion tools.
+1. A fresh v3 setup writes `.metadata` and an empty legacy `.simpleCredentialManager.secret` file, and leaves the vault locked.
+2. On `SecretManagerService.authenticate(master_password)`:
+   - The password is verified against `.metadata`.
+   - The derived vault key is loaded into memory.
+   - `_load_secrets()` reads the legacy flat file if `vault.scmdb` does not exist yet.
+   - `StorageMigrator.is_migration_needed()` returns true when **at least one legacy file exists** (metadata or secret) **and `vault.scmdb` does not exist**.
+   - `StorageMigrator.migrate(master_password)` runs.
+3. After a successful migration, the audit log records `vault_auto_migrated_to_sqlite` with the migrated secret count. The next authentication loads from `vault.scmdb`.
 
-### Zero-Configuration Automatic Execution
-The migration process is integrated into the core service lifecycle inside [`SecretManagerService.authenticate()`](file:///C:/Workspace/git/SimpleCredentialManager/dev/abhishekraha/secretmanager/core/SecretManagerService.py#L133-L144):
-1. The user opens the Modern PySide6 Desktop UI or Modern Typer CLI and enters their master password.
-2. `SecretManagerService` checks [`StorageMigrator.is_migration_needed()`](file:///C:/Workspace/git/SimpleCredentialManager/dev/abhishekraha/secretmanager/storage/StorageMigrator.py#L53-L60), which inspects the local storage paths:
-   - Does a legacy metadata or secret file exist? (`.simpleCredentialManager.metadata` or `.simpleCredentialManager.secret`)
-   - Is `vault.scmdb` absent?
-3. If both conditions are satisfied, `StorageMigrator.migrate(master_password)` executes automatically before completing authentication.
+### Migration steps
 
-### Atomic Transaction Wrapping
-Data integrity is protected by SQLite's ACID guarantees:
-1. `StorageMigrator` boots a connection to `vault.scmdb` with `PRAGMA journal_mode = WAL;`.
-2. Tables `vault_meta` and `secrets` are created with corresponding indexes.
-3. The metadata, wrapped DEK, salt, lockout counters, and UI preferences are initialized in `vault_meta`.
-4. All secrets from the legacy vault are decrypted into transient memory and inserted row-by-row into `secrets` with AES-GCM / Fernet payload encryption and HMAC blind indexing.
-5. All insertions occur inside an **atomic SQLite transaction context** (`with conn:`). If any record fails or the process is interrupted, the transaction immediately rolls back and the target database is deleted.
+`StorageMigrator.migrate()` performs the following:
 
-### Preservation of Legacy Files (`.backup` Safeguard)
-To guarantee zero risk of data loss, legacy flat files are **never deleted**. After the SQLite transaction successfully commits:
-- `~/.config/.simpleCredentialManager/.simpleCredentialManager.metadata` is atomically renamed to:
-  `~/.config/.simpleCredentialManager/.simpleCredentialManager.metadata.backup`
-- `~/.simpleCredentialManager/.simpleCredentialManager.secret` is atomically renamed to:
-  `~/.simpleCredentialManager/.simpleCredentialManager.secret.backup`
+1. Loads `.simpleCredentialManager.metadata` and validates the supplied master password. If the metadata file is missing or the password is invalid, migration raises an error before touching the database.
+2. Derives the blind-index key from the current vault key and loads credentials from the legacy `.simpleCredentialManager.secret` file (if present).
+3. Initializes `vault.scmdb` with the `vault_meta` and `secrets` tables and indexes.
+4. Writes the `vault_meta` row with the salt, KDF information, lockout snapshot, and the current key bytes in the schema's `wrapped_dek` column (no envelope wrapping is performed in the active path).
+5. Inserts every credential into `secrets` using Fernet encryption and the HMAC blind index. Each SQLite write is committed by its own connection context; there is **not** a single all-or-nothing transaction covering metadata plus every row.
+6. On any exception while writing rows, the migrator attempts to unlink `vault.scmdb` and raises an error.
+7. On success, finalizes the legacy files:
+   - `.simpleCredentialManager.metadata` **stays active in place**. No `.metadata.backup` copy is created; any stale metadata backup is removed.
+   - `.simpleCredentialManager.secret` is renamed to `.simpleCredentialManager.secret.backup`.
+   - Cleanup failures are logged as warnings and do not fail the migration.
 
-### Crash Resilience & Rollback Mechanics
-- **Failed Decryption**: If an incorrect master password is submitted, migration aborts before any filesystem writes occur.
-- **Interrupted Migration**: If an unhandled exception or power failure occurs during transfer:
-  - The incomplete `vault.scmdb` file is unlinked (`unlink(missing_ok=True)`).
-  - The original legacy `.metadata` and `.secret` files remain untouched in their original locations.
-  - The user's active session is not blocked; warning audits are dispatched (`vault_auto_migration_warning`), allowing continued operation while preserving existing files.
+If migration raises, `SecretManagerService.authenticate()` records a `vault_auto_migration_warning` audit event and keeps the authentication session usable with the legacy data already loaded in memory. Migration is retried on a later successful unlock while the legacy files exist and `vault.scmdb` is absent.
 
-### Migration Flow Diagram
+> **If a failed migration leaves `vault.scmdb-wal` or `vault.scmdb-shm` behind:** the exception handler only unlinks the main `vault.scmdb` file. Stop the app, check the vault directory, and move any leftover `vault.scmdb*` files aside before retrying so the next attempt starts cleanly.
+
+### Migration flow
 
 ```mermaid
 flowchart TD
-    Start(["User Enters Master Password"]) --> AuthCheck{"Validate Master\nPassword?"}
-    AuthCheck -- No --> AuthFail["Record Failed Attempt &\nCheck Persistent Lockout"]
-    AuthCheck -- Yes --> DetectMig{"Legacy files exist AND\nvault.scmdb missing?"}
-    
-    DetectMig -- No --> NormalUnlock["Load Active Vault\nfrom SQLite / Session"]
-    DetectMig -- Yes --> InitMigrator["Invoke StorageMigrator.migrate()"]
-    
-    subgraph Transaction ["Atomic SQLite Migration Transaction"]
-        InitMigrator --> CreateDB["Create vault.scmdb (WAL Mode)\nCreate vault_meta & secrets tables"]
-        CreateDB --> PopulateMeta["Migrate Salt, Verifier, KEK/DEK,\nUI Preference, Lockout Data"]
-        PopulateMeta --> LoopSecrets["Iterate Legacy Secrets\nEncrypt Payload & Compute Blind Index"]
-        LoopSecrets --> CommitTx{"Commit Transaction\nSuccessful?"}
-    end
-    
-    CommitTx -- Failure --> CleanUp["Unlink vault.scmdb\nLegacy files untouched"]
-    CleanUp --> WarnAudit["Log vault_auto_migration_warning\nKeep session intact"]
-    
-    CommitTx -- Success --> RenameLegacy["Rename Legacy Files:\n.metadata -> .metadata.backup\n.secret -> .secret.backup"]
-    RenameLegacy --> AuditSuccess["Log vault_auto_migrated_to_sqlite"]
-    AuditSuccess --> NormalUnlock
-    NormalUnlock --> Complete(["Vault Ready & Unlocked"])
+    Start(["Successful master-password verification"]) --> LoadLegacy["Load legacy secrets into memory"]
+    LoadLegacy --> Needed{"Legacy metadata or secret exists AND vault.scmdb missing?"}
+    Needed -- No --> NormalUnlock["Continue with current storage"]
+    Needed -- Yes --> Validate["Load metadata and validate password"]
+    Validate --> InitDB["Initialize vault.scmdb tables and indexes"]
+    InitDB --> Insert["Encrypt each credential and insert row"]
+    Insert --> Ok{"All rows written?"}
+    Ok -- No --> Cleanup["Attempt to unlink vault.scmdb; log warning; keep legacy session usable"]
+    Ok -- Yes --> Backup["Keep .metadata active; remove stale .metadata.backup; rename .secret to .secret.backup"]
+    Backup --> Audit["Audit vault_auto_migrated_to_sqlite"]
+    Audit --> NormalUnlock
 ```
 
----
+## 3. What is preserved
 
-## 3. What is Migrated & Preserved
+Every legacy credential is converted to a `Secret` and written to the `secrets` table.
 
-The migration guarantees 100% data fidelity between v2.x and v3.x schemas.
+| Field | Storage in v3 |
+|---|---|
+| Name | `blind_index` (deterministic HMAC) plus Fernet-encrypted `name_encrypted` |
+| Username | Fernet-encrypted `username_encrypted` |
+| Password | Inside Fernet-encrypted `payload_encrypted` JSON |
+| URL | Inside `payload_encrypted` |
+| Comments / notes | Inside `payload_encrypted` |
+| TOTP secret | Inside `payload_encrypted` |
+| Tags | Inside `payload_encrypted` |
+| Category | Plaintext `category` column (default `login`) |
+| Favorite flag | Plaintext `is_favorite` column (`0`/`1`) |
+| Created timestamp | `created_at` column |
+| Updated timestamp | `updated_at` column |
 
-### Credential Payload Attributes
-Every single credential record is translated into a `Secret` model instance and preserved in the `secrets` table:
+The database also stores:
 
-| Attribute | v2.x Representation | v3.0.0 SQLite Representation | Notes |
-|---|---|---|---|
-| **Name / Identifier** | Dictionary key & `Secret.name` | `blind_index` + `name_encrypted` | Searchable via HMAC-SHA256 blind index |
-| **Username** | `Secret.username` | `username_encrypted` | Encrypted row payload |
-| **Password** | `Secret.password` | Encrypted in `payload_encrypted` | Encrypted row payload |
-| **URL / Website** | `Secret.url` | Encrypted in `payload_encrypted` | Encrypted row payload |
-| **Notes / Comments** | `Secret.comments` | Encrypted in `payload_encrypted` | Encrypted row payload |
-| **Category** | `Secret.category` (default `"login"`) | Column `category` + payload | Preserves `"login"`, `"card"`, `"server"`, etc. |
-| **Favorite Status** | `Secret.is_favorite` (boolean) | Column `is_favorite` (INTEGER 0/1) | Indexed for fast filtering |
-| **2FA / TOTP Secret** | `Secret.totp_secret` (URI or base32) | Encrypted in `payload_encrypted` | Compatible with RFC 6238 countdown arc |
-| **Tags** | `Secret.tags` (list of strings) | Encrypted in `payload_encrypted` | Preserved in JSON payload |
-| **Creation Timestamp** | `Secret.create_date` | Column `created_at` + payload | ISO 8601 string |
-| **Modification Timestamp** | `Secret.update_date` | Column `updated_at` + payload | ISO 8601 string |
+- `vault_meta`: salt, KDF algorithm/parameters, `wrapped_dek` bytes, lockout data, creation time, and UI preference.
+- Visible metadata: row IDs, category, favorite flag, timestamps, and blind indexes remain readable in SQLite. Only name, username, and payload fields are encrypted.
+- `.metadata` remains the active source for the password verifier, salt, lockout state, and UI preference. Lockout and UI preference values are also updated in `vault_meta` when the database exists.
 
-### Vault Security & State Metadata
-All operational parameters stored in `.simpleCredentialManager.metadata` are transferred to the `vault_meta` table:
-- **Salt**: Cryptographic salt for master key derivation.
-- **KDF Parameters**: Active KDF version and algorithm settings (`argon2id` or `scrypt`).
-- **Two-Tier Envelope**: Wrapped Data Encryption Key (DEK).
-- **Lockout State**: Persistent failed authentication attempt count and any active lockout expiration timestamp (`lockout_until`).
-- **UI Preferences**: User's chosen interface theme or view preference (`modern` vs. `classic`).
+## 4. Verify the migration
 
----
+### Through the desktop UI
 
-## 4. Post-Migration Verification & Fallback
+1. Start the modern desktop app (first launch prompts for the master password):
 
-### Verification via Modern Desktop UI (PySide6)
-1. Launch the Modern GUI:
    ```bash
    python SimpleCredentialManagerUi.py
    ```
-2. Enter your master password at the startup prompt.
-3. Observe the UI:
-   - All credentials should populate immediately in the credential list.
-   - Category tags, favorites, and notes will match your previous vault state.
-   - Selecting any credential with a TOTP secret will activate the live RFC 6238 countdown arc widget.
-   - Click **Security Audit** in the left sidebar to confirm that the **Password Health Score**, duplicate detection, and weak password auditing accurately inspect your migrated vault.
 
-### Verification via Modern Interactive / Headless CLI (Typer + Rich)
-1. Run `scm list` (or the direct entry point) to view all credentials in the styled terminal table:
-   ```bash
-   python SimpleCredentialManagerCli.py list
-   ```
-2. Test retrieving a specific credential:
-   ```bash
-   python SimpleCredentialManagerCli.py get <secret-name>
-   ```
-3. Check overall vault health and entropy:
-   ```bash
-   python SimpleCredentialManagerCli.py health
-   ```
+2. Confirm your credentials are listed with the expected usernames, categories, tags, favorite flags, comments, and TOTP entries.
+3. Open **Security Health** to run the password-health audit.
+4. Lock and unlock once to confirm the SQLite vault opens using the active `.metadata` file.
 
-### Filesystem Layout Inspection
-Following a successful migration, your user directories will reflect the following layout:
+### Through the CLI
+
+```bash
+# List credentials
+scm list
+
+# Check one credential (password masked unless --show/--clip)
+scm get <secret-name>
+
+# Run the password health audit
+scm health
+```
+
+If `scm` is not on `PATH`, use `python SimpleCredentialManagerCli.py` with the same arguments.
+
+### On disk
+
+Expected files after migration:
 
 ```text
 ~/.simpleCredentialManager/
-├── vault.scmdb                 <-- Primary SQLite database (Row-level AEAD)
-├── vault.scmdb-wal             <-- SQLite Write-Ahead Log (active during open sessions)
-├── vault.scmdb-shm             <-- SQLite shared memory index
-└── .simpleCredentialManager.secret.backup   <-- Preserved legacy encrypted secret file
+  vault.scmdb                                  # active encrypted SQLite vault
+  vault.scmdb-wal                              # while open
+  vault.scmdb-shm                              # while open
+  .simpleCredentialManager.secret.backup       # legacy encrypted secret file
 
 ~/.config/.simpleCredentialManager/
-├── .simpleCredentialManager.metadata.backup <-- Preserved legacy metadata file
-├── .simpleCredentialManager.audit.log        <-- Append-only JSONL security audit trail
-└── .simpleCredentialManager.release-status.json
+  .simpleCredentialManager.metadata            # active salt/verifier/lockout/UI preference
+  .simpleCredentialManager.audit.log           # JSONL audit log
 ```
 
-To confirm the presence of the migration event in the audit trail:
-- Open `~/.config/.simpleCredentialManager/.simpleCredentialManager.audit.log`
-- Look for the event entry:
-  ```json
-  {"action": "vault_auto_migrated_to_sqlite", "count": <num_secrets>, "timestamp": "..."}
-  ```
+No `.metadata.backup` is created. Metadata holds the salt and password verifier (not the Fernet vault key); keeping a second copy would duplicate verifier material and could retain an old verifier after a master-password change.
 
-### Manual Rollback & Disaster Recovery Procedure
-Because the migration process retains full `.backup` copies of legacy files, you can roll back to the v2 flat-file format at any time if required for troubleshooting or backward compatibility testing:
+Look for the migration event in the audit log:
 
-> [!CAUTION]
-> If you added new credentials or updated passwords in v3.0.0 **after** migration, those new modifications are stored inside `vault.scmdb`. Rolling back to `.backup` files will restore the vault state as it existed at the instant of migration. Export an encrypted backup (`scm export` or Modern UI export) before performing manual rollbacks.
+```json
+{"action": "vault_auto_migrated_to_sqlite", "count": 4}
+```
 
-#### Rollback Steps:
-1. Ensure all SCM GUI and CLI processes are closed.
-2. Remove the SQLite database and its WAL temporary files:
-   ```bash
-   # Linux / macOS
-   rm ~/.simpleCredentialManager/vault.scmdb*
-   
+(The audit logger adds its own timestamp and context fields.)
+
+### Startup repair for older migrations
+
+Some earlier v3 builds renamed `.metadata` to `.metadata.backup` during migration, leaving no active metadata file next to `vault.scmdb`. Current `SecretManagerService.initialize()` / `_require_metadata()` detects that repair case: if `.metadata` is missing, `.metadata.backup` exists, and `vault.scmdb` exists, it restores `.metadata` from the backup and then removes the backup. This repair runs whenever the service initializes or needs metadata, including lazy Server Mode initialization. When active `.metadata` exists, any leftover `.metadata.backup` is removed on startup.
+
+## 5. Rollback and recovery
+
+The migration keeps backup copies of the legacy files. However, current v3 surfaces (`--classic`, `--legacy`, `scm interactive`, modern UI/CLI, and Server Mode) all share the same `SecretManagerService` and will automatically migrate again on the next successful unlock whenever legacy files exist and `vault.scmdb` is absent.
+
+There is **no runtime flag to disable auto-migration**. To inspect or use the restored legacy format without re-migrating, run a v2.x release/checkout. Otherwise, restoring the legacy files and launching v3 will migrate them again.
+
+### Roll back to the migration-time state
+
+> **Warning:** Secrets added or edited in v3 after migration exist only in `vault.scmdb`. Restoring the `.backup` legacy files returns the vault to its state at migration time. Back up `vault.scmdb` and the active `.metadata` first if you may want the newer data.
+
+1. Close every SCM window, CLI process, and server.
+2. Copy `vault.scmdb`, `vault.scmdb-wal`, `vault.scmdb-shm`, and the active `.metadata` to a safe location.
+3. Remove the SQLite vault and journal files:
+
+   ```powershell
    # Windows PowerShell
    Remove-Item "$HOME\.simpleCredentialManager\vault.scmdb*" -Force
    ```
-3. Restore the backup files to their canonical names:
+
+   ```bash
+   # Linux / macOS
+   rm -f ~/.simpleCredentialManager/vault.scmdb*
+   ```
+
+4. Restore the legacy secret file:
+
+   ```powershell
+   # Windows PowerShell
+   Rename-Item "$HOME\.simpleCredentialManager\.simpleCredentialManager.secret.backup" ".simpleCredentialManager.secret"
+   ```
+
    ```bash
    # Linux / macOS
    mv ~/.simpleCredentialManager/.simpleCredentialManager.secret.backup \
       ~/.simpleCredentialManager/.simpleCredentialManager.secret
-      
-   mv ~/.config/.simpleCredentialManager/.simpleCredentialManager.metadata.backup \
-      ~/.config/.simpleCredentialManager/.simpleCredentialManager.metadata
-      
-   # Windows PowerShell
-   Rename-Item "$HOME\.simpleCredentialManager\.simpleCredentialManager.secret.backup" ".simpleCredentialManager.secret"
-   Rename-Item "$HOME\.config\.simpleCredentialManager\.simpleCredentialManager.metadata.backup" ".simpleCredentialManager.metadata"
-   ```
-4. To launch using the legacy engine without triggering auto-migration to SQLite, pass `--classic` or `--legacy`:
-   ```bash
-   python SimpleCredentialManagerUi.py --classic
-   # or
-   python SimpleCredentialManagerCli.py --legacy
    ```
 
----
+5. Check `.metadata`:
+   - Keep the active `~/.config/.simpleCredentialManager/.simpleCredentialManager.metadata` unless you also need to revert metadata changes such as a later master-password change, in which case restore your own copy of the matching metadata from that time.
+   - Current releases do not create `.metadata.backup`. If an older backup file exists and the active file is missing, restore that copy to `.metadata` while SCM is stopped.
+6. Run a v2.x build to use the legacy vault without triggering v3 migration. If you start v3 instead, it will migrate the restored legacy files into a new `vault.scmdb` again on successful unlock.
 
-## 5. Code References & Architecture Links
+### If migration keeps failing
 
-For developers maintaining or extending SCM storage and migration features, refer to the following codebase modules:
+- Confirm the master password works against the legacy vault and that `.metadata` is readable.
+- Confirm `~/.simpleCredentialManager/` and `~/.config/.simpleCredentialManager/` contain the expected files.
+- Remove stale `vault.scmdb*` files left by an interrupted attempt after copying them aside.
+- Review the audit log for `vault_auto_migration_warning` and the reason string.
+- See [Troubleshooting](troubleshooting.md#migration-and-recovery) for related recovery steps.
 
-- [`StorageMigrator.py`](file:///C:/Workspace/git/SimpleCredentialManager/dev/abhishekraha/secretmanager/storage/StorageMigrator.py): Encapsulates detection (`is_migration_needed`), atomic migration transactions, error cleanup, and `.backup` file renames.
-- [`SqliteVaultStorage.py`](file:///C:/Workspace/git/SimpleCredentialManager/dev/abhishekraha/secretmanager/storage/SqliteVaultStorage.py): Core SQLite WAL storage engine implementing row-level AEAD ciphers, HMAC-SHA256 blind indexing, and metadata operations.
-- [`SecretManagerService.py`](file:///C:/Workspace/git/SimpleCredentialManager/dev/abhishekraha/secretmanager/core/SecretManagerService.py): Main facade coordinating authentication, auto-migration triggers, lockout escalation, and credential operations.
-- [`CodecUtils.py`](file:///C:/Workspace/git/SimpleCredentialManager/dev/abhishekraha/secretmanager/codec/CodecUtils.py): Cryptographic primitives including Argon2id / Scrypt KDFs, HKDF envelope key derivation, and blind index generation.
-- [`SecureBuffer.py`](file:///C:/Workspace/git/SimpleCredentialManager/dev/abhishekraha/secretmanager/utils/SecureBuffer.py): C-style memory zeroing utilities protecting master passwords and DEK handles in RAM.
-- [`ARCHITECTURE_DEEP_DIVE.md`](file:///C:/Workspace/git/SimpleCredentialManager/docs/ARCHITECTURE_DEEP_DIVE.md): Full technical deep dive into SCM threat modeling, cryptographic specifications, and UI internals.
+## 6. Related code and docs
+
+- [`StorageMigrator.py`](../dev/abhishekraha/secretmanager/storage/StorageMigrator.py): migration detection, migration writes, cleanup, and legacy secret backup creation.
+- [`SqliteVaultStorage.py`](../dev/abhishekraha/secretmanager/storage/SqliteVaultStorage.py): SQLite schema, Fernet field encryption, blind indexes, and metadata reads/writes.
+- [`SecretManagerService.py`](../dev/abhishekraha/secretmanager/core/SecretManagerService.py): authentication, migration trigger, backup-metadata repair, lockout, and master-password change.
+- [`CodecUtils.py`](../dev/abhishekraha/secretmanager/codec/CodecUtils.py): active Scrypt split-material derivation and blind-index key derivation (plus unwired Argon2id/envelope helpers).
+- [Security Model](security.md): implemented cryptography and limitations.
+- [Architecture Deep Dive](ARCHITECTURE_DEEP_DIVE.md): current service/storage/UI/Server Mode architecture.

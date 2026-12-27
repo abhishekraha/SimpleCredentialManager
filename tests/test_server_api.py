@@ -24,6 +24,7 @@ class TestServerApi(unittest.TestCase):
             "status": "PENDING",
         }
         self.mock_registry.is_device_approved.side_effect = lambda t: t == "approved-device-token"
+        self.mock_registry.get_device_by_token.return_value = None
 
         # Default session mocks
         self.mock_session_manager.create_session.return_value = "valid-session-token"
@@ -93,6 +94,76 @@ class TestServerApi(unittest.TestCase):
         resp_approved = self.client.get("/api/v1/devices/status", headers={"X-Device-Token": "approved-device-token"})
         self.assertEqual(resp_approved.status_code, 200)
         self.assertEqual(resp_approved.json(), {"approved": True})
+
+    def test_pending_device_can_poll_its_approval_status(self):
+        self.mock_registry.get_device_by_token.side_effect = lambda token: (
+            {
+                "device_id": "dev-pending-1",
+                "device_name": "Desktop Client",
+                "fingerprint": "pending-fingerprint-123",
+                "status": "PENDING",
+            }
+            if token == "pending-token"
+            else None
+        )
+
+        resp = self.client.get(
+            "/api/v1/devices/status",
+            headers={"X-Device-Token": "pending-token"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertFalse(data["approved"])
+        self.assertEqual(data["status"], "PENDING")
+        self.assertEqual(data["fingerprint"], "pending-fingerprint-123")
+        self.assertEqual(data["device_id"], "dev-pending-1")
+
+        unknown = self.client.get(
+            "/api/v1/devices/status",
+            headers={"X-Device-Token": "unknown-token"},
+        )
+        self.assertEqual(unknown.status_code, 404)
+        self.assertEqual(unknown.json()["detail"], "Service unavailable")
+
+    def test_gatekeeper_logs_pending_device_login_attempt_with_fingerprint(self):
+        self.mock_registry.get_device_by_token.return_value = {
+            "device_id": "dev-pending-1",
+            "fingerprint": "pending-fingerprint-123",
+            "status": "PENDING",
+        }
+        with self.assertLogs(
+            "dev.abhishekraha.secretmanager.server.ServerApp",
+            level="WARNING",
+        ) as captured:
+            resp = self.client.post(
+                "/api/v1/auth/unlock",
+                headers={"X-Device-Token": "pending-token"},
+                json={"password": "unused"},
+            )
+        self.assertEqual(resp.status_code, 404)
+        log_output = "\n".join(captured.output)
+        self.assertIn("status=PENDING", log_output)
+        self.assertIn("pending-fingerprint-123", log_output)
+        self.assertIn("scm server devices approve pending-fingerprint-123", log_output)
+
+    def test_gatekeeper_logs_missing_device_token(self):
+        with self.assertLogs(
+            "dev.abhishekraha.secretmanager.server.ServerApp",
+            level="WARNING",
+        ) as captured:
+            resp = self.client.post(
+                "/api/v1/auth/unlock",
+                json={"password": "unused"},
+            )
+        self.assertEqual(resp.status_code, 404)
+        self.assertIn("missing X-Device-Token", "\n".join(captured.output))
+
+    def test_static_ui_reads_api_created_and_updated_timestamp_fields(self):
+        resp = self.client.get("/app.js")
+        self.assertEqual(resp.status_code, 200)
+        js = resp.text
+        self.assertIn("secret.created_at", js)
+        self.assertIn("secret.updated_at", js)
 
     def test_auth_status_endpoint(self):
         resp = self.client.get("/api/v1/auth/status", headers={"X-Device-Token": "approved-device-token"})

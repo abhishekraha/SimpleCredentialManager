@@ -87,6 +87,20 @@ class ChangeMasterPasswordTests(unittest.TestCase):
         self.assertEqual("username", secret_after.get_username())
         self.assertEqual("password", secret_after.get_password())
 
+    def test_change_master_password_removes_stale_metadata_backup(self):
+        service = self._create_service()
+        service.setup_master_password("old_password", "old_password")
+        service.authenticate("old_password")
+
+        metadata_path = self.temp_path / "metadata.json"
+        backup = metadata_path.with_suffix(".metadata.backup")
+        backup.write_bytes(metadata_path.read_bytes())
+        self.assertTrue(backup.exists())
+
+        service.change_master_password("old_password", "new_password", "new_password")
+
+        self.assertFalse(backup.exists())
+
     def test_change_master_password_with_empty_current_password(self):
         """Test that empty current password raises ValueError."""
         metadata = SecretManagerMetaDataManager()

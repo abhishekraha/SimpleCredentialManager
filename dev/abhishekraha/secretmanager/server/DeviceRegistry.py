@@ -144,15 +144,23 @@ class DeviceRegistry:
         self._write_data(data)
         return True
 
-    def is_device_approved(self, device_token: str) -> bool:
-        """Checks if the device corresponding to device_token has status APPROVED."""
+    def get_device_by_token(self, device_token: str) -> Optional[dict]:
+        """
+        Returns the public device record matching a client device token, without
+        exposing the raw token. Returns None for missing/unknown tokens.
+        """
         if not device_token:
-            return False
+            return None
         fingerprint = self._compute_fingerprint(device_token)
         data = self._read_data()
         devices = data.get("devices", {})
 
         for record in devices.values():
             if record.get("fingerprint") == fingerprint:
-                return record.get("status") == "APPROVED"
-        return False
+                return dict(record)
+        return None
+
+    def is_device_approved(self, device_token: str) -> bool:
+        """Checks if the device corresponding to device_token has status APPROVED."""
+        record = self.get_device_by_token(device_token)
+        return bool(record and record.get("status") == "APPROVED")
