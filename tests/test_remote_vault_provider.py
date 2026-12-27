@@ -76,7 +76,9 @@ class TestRemoteHttpClient(unittest.TestCase):
         mock_post.assert_called_once()
         args, kwargs = mock_post.call_args
         self.assertIn("secret=enroll-secret-token", args[0])
-        self.assertEqual(kwargs["json"], {"device_name": "My-Laptop"})
+        self.assertEqual(kwargs["json"]["device_name"], "My-Laptop")
+        self.assertIn("client_public_key", kwargs["json"])
+        self.assertTrue(kwargs["json"]["client_public_key"])
 
     @patch("httpx.Client.post")
     def test_post_encrypted_success(self, mock_post):

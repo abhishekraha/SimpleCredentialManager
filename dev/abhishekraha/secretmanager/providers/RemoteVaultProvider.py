@@ -54,8 +54,27 @@ class RemoteVaultProvider(VaultDataProvider):
         """Returns the saved device ID, if known."""
         return str(getattr(self.client, "device_id", "") or "")
 
-    def enroll_device(self, enrollment_token: str, device_name: str) -> dict:
+    def get_server_fingerprint(self) -> str:
+        """Returns the pinned server X25519 fingerprint, if known."""
+        return str(getattr(self.client, "server_fingerprint", "") or "")
+
+    def fetch_server_key(self) -> dict:
+        """Fetches the server's X25519 public key and verifies against any existing pin."""
+        return self.client.fetch_server_key()
+
+    def enroll_device(
+        self,
+        enrollment_token: str,
+        device_name: str,
+        expected_server_fingerprint: Optional[str] = None,
+    ) -> dict:
         """Registers this desktop client for out-of-band approval on the server host."""
+        if expected_server_fingerprint is not None:
+            return self.client.enroll_device(
+                enrollment_token,
+                device_name,
+                expected_server_fingerprint=expected_server_fingerprint,
+            )
         return self.client.enroll_device(enrollment_token, device_name)
 
     def get_device_status(self) -> dict:

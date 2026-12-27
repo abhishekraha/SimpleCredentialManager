@@ -16,6 +16,10 @@ class TestServerApi(unittest.TestCase):
 
         # Default registry mocks
         self.mock_registry.get_or_create_enrollment_token.return_value = "valid-secret-token"
+        self.mock_registry.is_enrollment_token_expired.return_value = False
+        self.mock_registry.consume_enrollment_token.side_effect = (
+            lambda s: (True, "ok") if s == "valid-secret-token" else (False, "Invalid or missing enrollment secret")
+        )
         self.mock_registry.request_enrollment.return_value = {
             "device_id": "dev-12345678",
             "device_name": "TestDevice",

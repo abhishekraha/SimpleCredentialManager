@@ -42,16 +42,22 @@ class ServerSessionManager:
         """Retrieves raw session record if present, else None."""
         return self._sessions.get(session_token)
 
-    def validate_session(self, session_token: str) -> bool:
+    def validate_session(
+        self,
+        session_token: str,
+        expected_device_id: Optional[str] = None,
+    ) -> bool:
         """
-        Checks if token exists and hasn't exceeded idle_timeout_seconds.
-        If active, updates last_active to current time and returns True.
-        If expired or not found, calls terminate_session and returns False.
+        Checks if token exists, optionally matches expected_device_id, and hasn't exceeded
+        idle_timeout_seconds. If active, updates last_active and returns True.
         """
         if not session_token or session_token not in self._sessions:
             return False
 
         session = self._sessions[session_token]
+        if expected_device_id is not None and session.get("device_id") != expected_device_id:
+            return False
+
         elapsed = time.time() - session.get("last_active", 0)
 
         if elapsed > self._idle_timeout_seconds:

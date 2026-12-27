@@ -21,6 +21,9 @@ jobs:
   release:
     if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && (github.event.workflow_run.head_branch == 'master' || github.event.workflow_run.head_branch == 'main') && github.event.workflow_run.head_repository.full_name == github.repository }}
     runs-on: ubuntu-latest
+    outputs:
+      release_name: ${{ steps.version.outputs.release_name }}
+      created: ${{ steps.release_check.outputs.exists != 'true' }}
 
     steps:
       - name: Check out repository
@@ -107,3 +110,12 @@ jobs:
       - name: Skip existing release
         if: steps.release_check.outputs.exists == 'true'
         run: echo "Release already exists for ${{ steps.version.outputs.release_name }}."
+
+  package-binaries:
+    needs: [release]
+    if: ${{ needs.release.outputs.created == 'true' }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/package-binaries.yml
+    with:
+      tag_name: ${{ needs.release.outputs.release_name }}

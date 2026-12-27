@@ -405,6 +405,14 @@ class ModernAuthDialog(QDialog):
         self.device_id_value.setStyleSheet("color: #94A3B8; font-size: 11px;")
         layout.addWidget(self.device_id_value)
 
+        self.server_fp_value = QLabel("Server Fingerprint (pinned): —", page)
+        self.server_fp_value.setWordWrap(True)
+        self.server_fp_value.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        self.server_fp_value.setStyleSheet("color: #38BDF8; font-size: 10px;")
+        layout.addWidget(self.server_fp_value)
+
         command_caption = QLabel("Run this on the server host (or in the container):", page)
         command_caption.setStyleSheet("color: #CBD5E1; font-size: 12px;")
         layout.addWidget(command_caption)
@@ -465,11 +473,24 @@ class ModernAuthDialog(QDialog):
         self._pending_device_id = device_id or ""
         self.fingerprint_value.setText(self._pending_fingerprint or "(not available yet)")
         self.device_id_value.setText(f"Device ID: {self._pending_device_id or '—'}")
+        server_fp = ""
+        if hasattr(self.service, "get_server_fingerprint"):
+            try:
+                server_fp = str(self.service.get_server_fingerprint() or "")
+            except Exception:
+                server_fp = ""
+        if server_fp:
+            self.server_fp_value.setText(
+                f"Server Fingerprint (verify against 'scm server key --show'): {server_fp}"
+            )
+            self.server_fp_value.setVisible(True)
+        else:
+            self.server_fp_value.setVisible(False)
         approve_target = self._pending_fingerprint or self._pending_device_id or "<fingerprint>"
         self.approve_command_label.setText(f"scm server devices approve {approve_target}")
         self.pending_status_label.setText("Waiting for approval...")
         self.setWindowTitle(f"{APP_NAME} — Device Approval Pending")
-        self.setFixedSize(460, 470)
+        self.setFixedSize(460, 515 if server_fp else 470)
         self._show_page(self.pending_page)
 
     @staticmethod

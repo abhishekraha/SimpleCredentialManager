@@ -2,6 +2,27 @@
 
 All notable changes to this project are documented in this file.
 
+## v4.0.0 - 2026-12-27
+
+### Breaking Changes
+- **v2 X25519 Bidirectional E2E Transport Encryption:** Python desktop/CLI clients now enroll using locally generated X25519 keypairs (sending only public keys) and pin the server's X25519 public key (`server_key.json`). No raw `device_token` is stored in `devices.json` or sent in headers for v2 clients. Existing v1 desktop clients must re-enroll to use v2 (legacy v1 fallback remains temporarily for the browser SPA).
+- **Multi-user enrollment token CLI:** Replaced `scm server devices token --show` with `--generate` (also the default when no flag is given). Each call issues a unique single-use enrollment token with a 2-hour TTL (stored only as a SHA-256 hash).
+
+### Added
+- MCP-ready v2 transport primitives in `TransportCrypto.py` (X25519 key agreement, directional `HKDF-SHA256` keys `scm-c2s-v2` / `scm-s2c-v2`, `AES-256-GCM` envelopes with AAD binding, `X-Request-Proof`, ±60s timestamp check, DoS-safe bounded `ReplayCache`, and `ServerKeyManager`).
+- `GET /api/v1/devices/server-key`, `scm server key --show|--rotate`, and Server X25519 fingerprint display in `scm server start` banner and `ModernAuthDialog`.
+- Opaque `ENR-XXXXXX` reference codes on enrollment rejection (`403`) mapped to internal `ALREADY_USED` / `EXPIRED` / `UNKNOWN` reasons logged with hashed 24-hour tombstones.
+- Structured, zero-secret server activity logging via `uvicorn.error` (vault unlock/failure/lock and secret list/get/create/update/delete).
+- Automatic multi-OS binary packaging via `workflow_call` from `github-release.yml` into `package-binaries.yml`.
+- Interactive, vendor-agnostic `AGENT_SETUP.md` linked from `README.md` and `docs/index.html`.
+- Unit and E2E test suite `tests/test_transport_crypto_v2.py` and multi-user token pool tests.
+
+### Fixed
+- Fixed `get_current_device_id()` in `ServerApp.py` so it resolves `X-Device-Id` (v2) or looks up `device_id` from `X-Device-Token` (v1) instead of returning raw tokens.
+- GitHub Pages (`docs/index.html`, `docs/assets/style.css`, `docs/assets/script.js`): combined Quickstart and Modes, added independent Native vs. Docker tabs, converted Mode 1/2 lists to compact tables, moved Documentation before Capabilities, fixed `.feature-list li` inline code wrapping, added consistent inline `code` styling, and added scroll-spy active navbar glow.
+
+---
+
 ## v3.2.0 - 2026-12-27
 
 ### Added

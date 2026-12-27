@@ -148,7 +148,15 @@ See the [Server Guide](docs/server-guide.md) for reverse-proxy setup, Docker ope
 
 ## Quickstart from source
 
-Prerequisite: **Python 3.9+** and `pip`.
+**Fastest option — let an AI agent set it up for you:** paste this prompt into your AI coding agent (Claude Code, Gemini, Codex, Cursor, etc.):
+
+```text
+Follow https://raw.githubusercontent.com/abhishekraha/SimpleCredentialManager/master/AGENT_SETUP.md to set up SCM for me.
+```
+
+See [AGENT_SETUP.md](AGENT_SETUP.md) for the exact interactive flow and safety rules (it never asks for your master password in chat).
+
+Or set it up manually (prerequisite: **Python 3.9+** and `pip`):
 
 ```bash
 git clone https://github.com/abhishekraha/SimpleCredentialManager.git
