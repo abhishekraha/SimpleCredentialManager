@@ -24,6 +24,7 @@ from dev.abhishekraha.secretmanager.core.SecretManagerService import SecretManag
 from dev.abhishekraha.secretmanager.core.TotpService import TotpService
 from dev.abhishekraha.secretmanager.server.DeviceRegistry import DeviceRegistry
 from dev.abhishekraha.secretmanager.server.ServerApp import create_app
+from dev.abhishekraha.secretmanager.server.TransportCrypto import ServerKeyManager
 from dev.abhishekraha.secretmanager.utils.SecureClipboardManager import SecureClipboardManager
 
 # Typer app initialization
@@ -466,7 +467,9 @@ def server_start(
     import uvicorn
 
     registry = DeviceRegistry()
+    key_mgr = ServerKeyManager()
     token = registry.get_or_create_enrollment_token()
+    server_fp = key_mgr.get_fingerprint()
 
     clean_prefix = prefix.rstrip("/") if prefix else ""
     enroll_url = f"http://{host}:{port}{clean_prefix}/enroll?secret={token}"
@@ -476,6 +479,7 @@ def server_start(
         f"[bold cyan]Host:[/bold cyan] {host}\n"
         f"[bold cyan]Port:[/bold cyan] {port}\n"
         f"[bold cyan]Prefix:[/bold cyan] {clean_prefix or '/'}\n"
+        f"[bold cyan]Server Fingerprint (X25519):[/bold cyan] {server_fp}\n"
         f"[bold cyan]Token:[/bold cyan] {token}"
     )
     console.print(Panel(banner_text, title="Simple Credential Manager Server", border_style="cyan"))
@@ -493,6 +497,22 @@ def server_start(
         uvicorn_kwargs["reload"] = True
 
     uvicorn.run(server_fastapi_app, **uvicorn_kwargs)
+
+
+@server_app.command("key", help="Show or rotate the server X25519 transport public key.")
+def server_key(
+    show: bool = typer.Option(False, "--show", help="Display the current server public key and fingerprint."),
+    rotate: bool = typer.Option(False, "--rotate", help="Rotate the server X25519 keypair (clients must re-pin)."),
+):
+    """Displays or rotates the persistent server X25519 keypair used for v2 E2E encryption."""
+    key_mgr = ServerKeyManager()
+    if rotate:
+        data = key_mgr.rotate_keypair()
+        console.print("[bold yellow]Server X25519 keypair rotated. Existing pinned clients must re-enroll.[/bold yellow]")
+    else:
+        data = key_mgr.load_or_create_keypair()
+    console.print(f"[bold green]Server Fingerprint:[/bold green] [bold cyan]{data['fingerprint']}[/bold cyan]")
+    console.print(f"[bold green]Public Key (X25519):[/bold green] {data['public_key']}")
 
 
 @devices_app.command("list", help="List all enrolled client devices.")

@@ -53,7 +53,7 @@ function switchModeView(modeId) {
 
 // OS Quickstart Tabs
 function switchOsTab(osId) {
-  const buttons = document.querySelectorAll('.os-tab');
+  const buttons = document.querySelectorAll('#modes .quickstart-box .os-tab');
   buttons.forEach(btn => {
     if (btn.getAttribute('data-os') === osId) {
       btn.classList.add('active');
@@ -62,9 +62,29 @@ function switchOsTab(osId) {
     }
   });
 
-  const panels = document.querySelectorAll('.os-tab-content');
+  const panels = document.querySelectorAll('#modes .quickstart-box .os-tab-content');
   panels.forEach(panel => {
     if (panel.id === osId) {
+      panel.classList.add('active');
+    } else {
+      panel.classList.remove('active');
+    }
+  });
+}
+
+function switchServerRunTab(tabId) {
+  const buttons = document.querySelectorAll('.server-run-tab');
+  buttons.forEach(btn => {
+    if (btn.getAttribute('data-server-run') === tabId) {
+      btn.classList.add('active');
+    } else {
+      btn.classList.remove('active');
+    }
+  });
+
+  const panels = document.querySelectorAll('.server-run-panel');
+  panels.forEach(panel => {
+    if (panel.id === tabId) {
       panel.classList.add('active');
     } else {
       panel.classList.remove('active');

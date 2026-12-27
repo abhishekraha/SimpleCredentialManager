@@ -126,18 +126,31 @@ All other requests require `X-Device-Token` whose fingerprint matches an `APPROV
 
 ### Transport payload encryption
 
+SCM Server Mode now supports **v2 X25519 bidirectional E2E encryption** (used by Python desktop/CLI/future MCP clients) alongside a legacy **v1 token-based fallback** (retained for the browser SPA until Phase 5 vendors pure-JS X25519 crypto for plain-HTTP LAN use).
+
+#### v2 Protocol (X25519 + HKDF-SHA256 + AES-256-GCM)
+
+- **Server keypair:** Persistent static X25519 keypair stored at `APP_CONFIG_DIR/server_key.json` (`0600` on POSIX). Its public key and SHA-256 fingerprint are displayed in `scm server start`, `scm server key --show`, and served at `GET /api/v1/devices/server-key`. Rotate anytime with `scm server key --rotate`.
+- **Device keypair:** Each client generates its own X25519 keypair locally and sends **only its public key** during enrollment. `devices.json` stores `public_key` and `fingerprint = SHA-256(public_key)` — zero raw tokens or private keys.
+- **Mutual pinning:** Clients pin the server's X25519 public key on enrollment, display the server fingerprint for out-of-band verification, and fail closed with `PermissionError` if the server key unexpectedly changes.
+- **No secret on the wire:** Requests send `X-Device-Id`, `X-Transport-Version: 2`, `X-Timestamp` (±60s window), and `X-Nonce` (120s TTL bounded `ReplayCache`, recorded only after AEAD verification succeeds).
+- **Directional keys:** Separate keys derived via `HKDF-SHA256(X25519(priv, peer_pub), salt=b"scm-transport-v2", info=b"scm-c2s-v2" | b"scm-s2c-v2")` prevent reflection attacks.
+- **AAD binding:** `v2|<direction>|<METHOD>|<subpath>|<device_id>|<timestamp>|<nonce>` binds every request body, `X-Request-Proof` (empty-body `GET`/`DELETE`), and encrypted response body to the exact endpoint, method, device, timestamp, and nonce.
+- **Wire envelope (requests & responses):** `{"v": 2, "iv": "<base64 12B nonce>", "ciphertext": "<base64 ciphertext+tag>"}` with header `X-Transport-Version: 2`. Protected routes encrypt **both** requests and JSON responses (including errors).
+- **Gatekeeper invariant:** Missing, unknown, `PENDING`, `REVOKED`, stale-timestamp, replayed-nonce, or invalid-proof/AAD requests return `HTTP 404 {"detail": "Service unavailable"}`.
+
+#### v1 Legacy Fallback (browser SPA transition)
+
 - Key derivation: `key = HKDF-SHA256(ikm=device_token, salt=b"scm-transport-v1", info=b"scm-payload-encryption-v1", length=32)`.
-- Encryption: AES-256-GCM with a random 12-byte nonce.
-- Wire format: `{"iv": "<base64 nonce>", "ciphertext": "<base64 ciphertext+tag>"}`.
-- The server middleware decrypts JSON bodies containing `iv` and `ciphertext` for `POST`/`PUT`/`PATCH` before route handling, using the same `X-Device-Token`.
-- The desktop remote client and the web dashboard encrypt request bodies for this layer; the server decrypts requests before routing and returns normal JSON responses (response encryption is not implemented server-side).
+- Encryption: AES-256-GCM with a random 12-byte nonce (`{"iv": ..., "ciphertext": ...}`).
+- Applies to `POST`/`PUT`/`PATCH` request bodies only; server responses remain normal JSON until the browser SPA migrates to v2 with vendored pure-JS crypto.
 
 **Important limitations:**
 
-- This layer protects request bodies only, not responses or transport metadata. Response data (secret listings, decrypted fields returned to the client) and the device/session tokens travel in normal HTTP JSON/headers and must be protected with HTTPS/TLS in production.
-- The web dashboard's AES-GCM helper catches WebCrypto failures and can fall back to plaintext JSON when WebCrypto is unavailable; browsers on non-secure origins (other than `localhost`) may lack `crypto.subtle`. Use HTTPS.
-- The device token acts as a long-lived bearer credential for transport encryption and gatekeeper access. Anyone who obtains it can access protected endpoints (though still needs the master password to unlock the vault). Protect `remote_client.json`, browser `localStorage`, and server backups.
-- `/docs`, `/openapi.json`, and `/healthz` are unauthenticated.
+- **Static-static X25519** protects against passive eavesdroppers on plain HTTP, but does not provide per-session forward secrecy if a long-term private key is later compromised.
+- **TLS is still recommended** where available: URL paths, HTTP status codes, and timing/metadata remain visible without TLS.
+- On plain non-localhost `http://`, browsers disable `window.crypto.subtle`; Phase 5 will vendor audited pure-JS X25519/AES-GCM for the browser dashboard.
+- `/docs`, `/openapi.json`, `/api/v1/devices/server-key`, and `/healthz` are unauthenticated.
 
 ### Sessions
 
